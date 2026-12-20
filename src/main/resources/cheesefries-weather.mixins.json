@@ -8,7 +8,8 @@
     "ShelterTravelMixin",
     "SkyTravelMixin",
     "StormFogMixin",
-    "WindLeafMixin"
+    "WindLeafMixin",
+    "WindSurveyMixin"
   ],
   "injectors": {
     "defaultRequire": 1

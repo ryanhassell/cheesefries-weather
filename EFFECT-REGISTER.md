@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Wind surveys after shelter · 53
+
+The crown and ground debris emitters decrement their survey timers only in eligible conditions. After 128 blocks of sheltered travel the original ground emitter requested .822819 from an old sand patch for eight further exposed ticks. WindSurveyMixin expires each timer when the player is more than 64 blocks from its previous survey. This conservative boundary exceeds the two survey radii of 22 and 24. The original emitter still decides whether conditions allow a survey.
+
+WindSurveyTests runs the paired ground demand code with a supplied patch and an empty destination survey. Underground and underwater routes of 0, 8 and 64 blocks retained the patch. Routes of 65 and 128 blocks returned zero demand on emergence. Neither route surveyed while sheltered. Fabric Knot confirmed both real injection targets and a zero timer after the tunnel. All 190 isolated strict checks passed. The crown survey and actual destination terrain were not generated.
+
 ## Snowy riverbanks · 53
 
 World Generator's RiverLeafParticle has its own airborne path before the current takes over. All 72 diverted flights passed the visible snow boundary in the headless bank fixture. The new tail hook shares the ordinary carried-leaf surface test while a flight is attached. All 72 now stop and release their particle slot. The hook costs one extra cell read per airborne routed tick and none after handoff.
