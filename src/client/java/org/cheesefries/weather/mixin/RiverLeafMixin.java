@@ -42,8 +42,9 @@ abstract class RiverLeafMixin extends SingleQuadParticle {
     @ModifyExpressionValue(method = "tick()V", at = @At(value = "INVOKE", target =
             "Lorg/realisticworldgen/client/WeatherVisuals;flight(D)Lorg/realisticworldgen/client/WeatherVisuals$Flight;"))
     private WeatherVisuals.Flight cheesefries$leaveCurrent(WeatherVisuals.Flight next) {
-        // WG has already incremented age. New airborne releases have no water history.
-        return age > 1 ? WeatherClient.leaveCurrent(next, cheesefries$flowX, cheesefries$flowZ, roll) : next;
+        // The particle can render before its first tick. Start from that visible
+        // roll too. The delivered current is zero until the leaf has floated.
+        return WeatherClient.leaveCurrent(next, cheesefries$flowX, cheesefries$flowZ, roll);
     }
 
     // A leaf may float for a minute. Refresh its wind before WG combines it with

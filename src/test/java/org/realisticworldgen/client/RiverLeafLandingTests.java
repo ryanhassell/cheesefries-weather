@@ -108,6 +108,40 @@ class RiverLeafLandingTests {
         }
     }
 
+    @Test void firstFlightStartsAtTheRenderedRollWithoutAddingLaunchSpeed() throws Exception {
+        var start = constructor.getDeclaringClass().getDeclaredMethod("cheesefries$leaveCurrent",
+                WeatherVisuals.Flight.class);
+        start.setAccessible(true);
+        var age = net.minecraft.client.particle.Particle.class.getDeclaredField("age");
+        age.setAccessible(true);
+        var roll = SingleQuadParticle.class.getDeclaredField("roll");
+        roll.setAccessible(true);
+        var random = new Random(243);
+        for (double wind : new double[]{0, .2, .9, 2.25}) {
+            weather.wind(wind, 0, 0);
+            for (int i = 0; i < 32; i++) {
+                double phase = random.nextDouble() * Math.TAU;
+                float angle = random.nextFloat() * (float) Math.TAU;
+                var leaf = spawn(phase);
+                try {
+                    roll.setFloat(leaf, angle);
+                    age.setInt(leaf, 1); // WG increments age before requesting a flight.
+                    var flight = (WeatherVisuals.Flight) start.invoke(leaf, weather.flight(phase));
+                    var control = weather.flight(phase);
+                    var motion = (LeafDrift.State) drift.get(leaf);
+                    assertEquals(angle, RiverLeafParticle.advanceFlight(flight, motion));
+                    assertTrue(Math.abs(flight.roll() - angle) < .2);
+                    control.step();
+                    assertEquals(control.vx(), motion.vx);
+                    assertEquals(control.vy(), motion.vy);
+                    assertEquals(control.vz(), motion.vz);
+                } finally {
+                    leaf.remove();
+                }
+            }
+        }
+    }
+
     @Test void leavingTheCurrentPreservesDeliveredMotionAndSpinThenReturnsToWind() {
         var random = new Random(243);
         for (double wind : new double[]{0, .05, -.05}) {

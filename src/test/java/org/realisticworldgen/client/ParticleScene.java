@@ -154,6 +154,7 @@ final class ParticleScene implements AutoCloseable {
             try (var bytes = type.getResourceAsStream("/org/cheesefries/weather/mixin/" + hooks + ".class")) {
                 new ClassReader(bytes).accept(mixin, ClassReader.SKIP_DEBUG);
             }
+            mixin.fields.stream().filter(f -> f.name.startsWith("cheesefries$")).forEach(node.fields::add);
             mixin.methods.stream().filter(m -> m.name.startsWith("cheesefries$")).forEach(node.methods::add);
             replacements.put(mixin.name, replacements.get(node.name));
         }
