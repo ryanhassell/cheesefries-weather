@@ -1,5 +1,9 @@
 package org.realisticworldgen.client;
 
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import org.cheesefries.weather.WeatherClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
@@ -91,6 +95,46 @@ class RiverIntegrationTests {
         }
     }
 
+    @Test @Tag("wg-followup") void surfaceTintUsesTheCurrentBlendedBiomeColorOncePerSample() throws Exception {
+        var wrapper = Class.forName("org.realisticworldgen.client.RiverWaterRender$SurfaceTint")
+                .getDeclaredConstructor(BlockTintSource.class, int.class);
+        wrapper.setAccessible(true);
+        class Biomes implements BlockTintSource {
+            int reads, blended;
+            public int color(BlockState state) { return 0xff3f76e4; }
+            public int colorInWorld(BlockState state, BlockAndTintGetter world, BlockPos pos) {
+                reads++;
+                return blended;
+            }
+        }
+        var base = new Biomes();
+        var previous = WeatherVisuals.current();
+        try {
+            WeatherVisuals.install(client);
+            for (int band = 1; band <= 3; band++) {
+                var surface = (BlockTintSource) wrapper.newInstance(base, band);
+                assertEquals(base.color(null), surface.color(null));
+                for (int x = -16; x <= 16; x++) {
+                    // A synthetic 32-block gradient from dark peat to glacial blue across a chunk edge.
+                    int step = x + 16;
+                    base.blended = 0xad30271c + step * 0x020405;
+                    int prior = base.reads;
+                    var pos = new BlockPos(x, 63, -16);
+                    int color = surface.colorInWorld(null, null, pos);
+                    assertEquals(prior + 1, base.reads);
+                    assertEquals(client.tint(base.blended, band), color);
+                    assertEquals(0xad, color >>> 24);
+                    for (int shift = 0; shift < 24; shift += 8) {
+                        int lift = ((color >>> shift) & 255) - ((base.blended >>> shift) & 255);
+                        assertTrue(lift >= 0 && lift <= 22);
+                    }
+                }
+            }
+        } finally {
+            WeatherVisuals.install(previous);
+        }
+    }
+
     private static SurfField flatReach(int originX) {
         // Inland, sunless, no ocean waves. Fix a fast flow, then inject broken water into the
         // same synthetic field to isolate the overlay drawn after the fluid mesh.
@@ -120,6 +164,48 @@ class RiverIntegrationTests {
                     assertEquals(alpha, SurfLook.surf(next, null, spot, after, x, z, 1) >>> 24);
                 }
             }
+        }
+    }
+
+    private static SurfField confluence(int origin) {
+        var field = SurfField.build(new SurfSampler() {
+            private boolean wet(int x, int z) { return x < 0 || Math.abs(z) < 4; }
+            public int waterTop(int x, int z) { return wet(x, z) ? 78 : NONE; }
+            public int floorTop(int x, int z) { return wet(x, z) ? 74 : 79; }
+            public int flags(int x, int z) { return wet(x, z) ? 0 : SANDY; }
+        }, origin, -32, 64, 63, 1, 0, 0);
+        for (int x = origin; x < origin + 64; x++) for (int z = -32; z < 32; z++) {
+            int i = field.index(x, z);
+            if (!field.water(i)) continue;
+            field.speed[i] = 6;
+            if (x < 0 && Math.abs(z) >= 4) field.flowZ[i] = 1;
+            else field.flowX[i] = -1;
+            field.broken[i] = Math.abs(z) < 4 && x < 5 ? 1 : 0;
+        }
+        return field;
+    }
+
+    @Test void confluenceFoamStaysOffDryBanksWhenTheViewAndWaterlineCrossTogether() {
+        var old = confluence(-40);
+        var next = confluence(-24);
+        var spot = new SurfLook.Spot();
+        for (int range : new int[]{16, 32, 96, 160}) {
+            var left = new SurfView().at(4).eye(-.001, 78.876, 0).distance(range);
+            var right = new SurfView().at(4).eye(.001, 78.874, 0).distance(range);
+            int highlights = 0;
+            for (int x = -12; x < 12; x++) for (int z = -12; z < 12; z++) {
+                int alpha = SurfLook.surf(old, null, spot, left, x, z, 1) >>> 24;
+                int moved = SurfLook.surf(next, null, spot, right, x, z, 1) >>> 24;
+                assertEquals(alpha, SurfLook.surf(next, null, spot, left, x, z, 1) >>> 24);
+                if (old.water(old.index(x, z))) {
+                    if (alpha > 0) highlights++;
+                    assertTrue(Math.abs(alpha - moved) <= 1);
+                } else {
+                    assertEquals(0, alpha);
+                    assertEquals(0, moved);
+                }
+            }
+            assertTrue(highlights > 0);
         }
     }
 
