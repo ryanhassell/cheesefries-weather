@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Low deck departure after a long move · 57
+
+On fbfd484 a covered same-level jump from beneath a dense deck into clear air restored the terrain horizon to 1,024 blocks immediately. The cloud shader still received the previous underside weight. At a 256-block test distance the first haze was .65625 at default density and .71875 at 200%. It differed from the clear destination for 43 and 56 ticks respectively.
+
+Weather now drops the departed weight on a covered jump only when the current low cloud cover and sky darkness cannot generate underside haze at any base height. Missing geometry alone is insufficient. The transformed smoother, AtmosphereSky.underDeckHaze and CloudFrameValues fed a CPU evaluation of cloud_haze with synthetic weather and camera movement. At 128 and 800 blocks, clear destinations had zero stale ticks at both densities. An equally dense destination kept .78125. The stationary and 64-block cases retained their original easing. The sky rain level still eased to .98 on the first clear tick in all four cases. All 207 strict checks passed. This does not measure live mesh or packet arrival.
+
 ## Leaf cutoff and distant work · 53
 
 The 26.3 particle group still ticks a live particle after the player travels away. In the carried fallback path, 32 leaves from seeds 243, 847, 12345 and −431 continued for 9,568 ticks and as many explicit block reads after a 128-block move. Weather now checks the initialized camera before stepping a flight. A carried leaf stays full size through 48 blocks, tapers to zero by 64 and retires there. Replaying the move gave zero extra ticks and reads. No vanilla or third-party drops received a flight.
