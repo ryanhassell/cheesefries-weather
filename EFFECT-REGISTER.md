@@ -6,6 +6,22 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Cloud draw and terrain streaming · 50, 57 and 58
+
+**Open for World Generator** — 217/218 strict checks passed on the local 26.3 pairing. The only failure is `CloudGroundTests.loadedWestPlateauDoesNotDependOnArrivalOfEasternChunks`. The normal paired mode records this as OPEN. WG and Core files remain untouched.
+
+`StyleACloudEnvironment.ground` calls `GroundSnapshot.Cache.capture` at the effective view radius up to 32. With x ≤ 0 chunks loaded at Y174 and eastern chunks still absent, 80 stationary captures produced the following results. The weather feed holds fog cover at .8 and top at Y220. The fixture passes the captured terrain through `AtmosphereCloudSource.layers` and `SceneSnapshot.TileColumns.Builder`. It samples the same western node again after 20 fully loaded captures.
+
+| Radius | Western node x | Known / available during streaming | Node reads | Fog base before → after |
+| --- | --- | --- | --- | --- |
+| 8 | −128 | 153 / 153 | 63 | 174 → 174 |
+| 16 | −192 | 215 / 561 | 0 | 63 → 174 |
+| 24 | −192 | 215 / 1225 | 0 | 63 → 174 |
+
+The first pass restarts in nearest-first order, spending up to 192 reads on unknown or missing positions. The rotating refresh only visits known heights. Repeated misses can therefore starve available terrain indefinitely. WG should reserve some of the existing 256 reads for never-visited entries, retain retries and rerun the strict case. A 111-block change in the sampled fog base is proven here. Its pixel impact and frequency in multiplayer remain unmeasured.
+
+`CloudDrawTests` separately exercised the shared A/B `StyleAObjects.frame` and `TileStore` draw path with two synthetic six-face meshes on either side of x = 768 and integer stand-ins for device buffers. The old draw persisted during a ten-frame upload delay and a neighbor returned mid-retirement without a hole. During 260 frames at 24 → 4 → 24 chunks with the camera at x = 640 ± .001, only the seven fully out-of-range frames culled the second mesh. It returned without another upload. The largest step in sampled opacity was .08165. No GPU or Style C marching conclusion.
+
 ## Local precipitation grid · 38 and 60
 
 In 26.3, `WeatherEffectRenderer` normalizes a zero direction for the camera block. A recording vertex buffer saw four non-finite vertices per full grid. At x = −.001 → +.001, z = .5, y = 80 the incoming row also appeared at 127/255 opacity. Weather now skips that invisible quad before sizing the buffers and feathers the camera and outer boundaries. The interior keeps its original intensity. No extra world reads or frame history. The guard uses WG's atmosphere mode and leaves the vanilla fallback unchanged.
@@ -249,7 +265,7 @@ The client registration census found 56 implementations of `AirEffect` installed
 | 54 | Wind streaks, crest grit and devils, Air.tick → WispRenderer and WindAir. Loose ground debris via AutumnLeaves → WindGroundDebris | Keep streaks, rebuild WG debris scaling | WindAir physical and fallback conversion tested. WindGroundDebris still uses raw velocity × material carry. Field placement and actual drift untested. |
 | 55 | Sky darkening, stars, dry overcast, PlanetClient → AtmosphereSky.tick → LocalSkyWeatherMixin. AtmosphereView receives Core AtmosphereTimeline frames | Keep | Tested cloud smoother entry and exit. Packet intro, stale-frame recovery and weather-clock changes untested. |
 | 56 | Style change and recovery, CloudRendererHookMixin → CloudStyleRouter → CloudStyleSwitch. A Vanilla Evolved, B Puffy Voxel, C Soft Volumetric, FAST selects A low | Rebuild WG handover, retain old sky until ready | Tested stub backend readiness, cancellation, context teardown, failure, retry and two-second boundary. GPU uploads, FAST and real frame cadence untested. |
-| 57 | Cloud edge and distance, CloudDistanceFade, CloudSmoothing, StyleAObjects, C march. Haze via CloudFog.capture and HazeModel | Rebuild moving edge, keep whiteout, cloud lead owns streaming | Tested CPU opacity at a fixed edge and through 4 → 24 → 4 chunks, and whiteout parity. Mesh cross-fades and marching untested. |
+| 57 | Cloud edge and distance, CloudDistanceFade, CloudSmoothing, StyleAObjects, C march. Haze via CloudFog.capture and HazeModel | Keep the A/B fade, WG owns terrain capture | Tested moving edge, whiteout parity, delayed mesh replacement, interrupted retirement and culling. Ground capture starvation is open. Marching untested. |
 | 58 | Low cloud deck, AtmosphereSky.tick → CloudStyleRouter.lowDeck → AtmosphereSkyMapping.Smoother | Rebuild distance changes, review underside color | Tested 4 → 32 chunks clear and 40% deck across 8 → 32 → 4 → 16. Smoother.tint has no production caller after the hook change. No GPU color claim. |
 | 59 | Cloud shadows, AirSky.tick → StormShadowRenderer.tick → ShadowMaskSource, submitted by SurfLevelRendererMixin | Rebuilt WG anchoring and teardown | Tested scene transitions, terrain and water receivers, sun angles and rollback. Mask clears on disconnect. Fixed receiver stays at .536060 across the camera grid boundary. No GPU test. |
 | 60 | Snow and hail, LocalSnow → SNOWFLAKE, LocalHail → snow-block chips. LocalPrecipitationEffectsMixin handles vanilla weather cues | Keep, rain lead owns physical rain | Tested wind projection, blizzard descent, unloaded/roof gates and three particle settings. Impacts and double-spawn suppression untested. |
