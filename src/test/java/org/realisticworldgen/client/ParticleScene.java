@@ -57,8 +57,9 @@ final class ParticleScene implements AutoCloseable {
         Cell getFluidState() { return this; }
         boolean isEmpty() { return height == 0; }
         boolean is(TagKey<?> water) { return !isEmpty(); }
+        boolean isSourceOfType(String fluid) { return is(fluid) && isSource(); }
         boolean is(Object kind) {
-            return "WATER".equals(kind) && isSource() || "SNOW".equals(kind) && snowLayers > 0
+            return "WATER".equals(kind) && !isEmpty() || "SNOW".equals(kind) && snowLayers > 0
                     || "POWDER_SNOW".equals(kind) && snowLayers == -1;
         }
         VoxelShape getShape(BlockGetter level, BlockPos pos) {
@@ -216,6 +217,9 @@ final class ParticleScene implements AutoCloseable {
         for (String ref : List.of("net/minecraft/world/level/block/state/BlockState",
                 "net/minecraft/world/level/material/FluidState"))
             replacements.put(ref, Type.getInternalName(Cell.class));
+        // Fluids.WATER above becomes the field name. In 26.4.1 isSourceOfType
+        // accepts a concrete Fluid, so the fixture's argument needs the same remap.
+        replacements.put("net/minecraft/world/level/material/Fluid", "java/lang/String");
         var writer = new ClassWriter(0);
         node.accept(new ClassRemapper(writer, new Remapper(Opcodes.ASM9) {
             @Override public String map(String name) { return replacements.getOrDefault(name, name); }

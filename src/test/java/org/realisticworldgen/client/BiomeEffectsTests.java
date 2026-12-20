@@ -3,6 +3,9 @@ package org.realisticworldgen.client;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonReader;
+import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.util.ARGB;
+import org.cheesefries.weather.WeatherClient;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -61,6 +64,29 @@ class BiomeEffectsTests {
     @Test void animalSpawnPackPreservesAllVisuals() {
         assertTrue(base.size() >= 69 && variants.size() >= 13);
         variants.forEach((name, visual) -> assertEquals(base.get(name), visual, name));
+    }
+
+    @Test void vanillaIceCavesKeepTheirOwnFogAndWaterTintInClearWeather() throws Exception {
+        String path = "data/minecraft/worldgen/biome/ice_caves.json";
+        var resources = getClass().getClassLoader().resources(path).toList();
+        assertEquals(1, resources.size(), "a mod is shadowing the vanilla Ice Caves definition");
+        assertNull(getClass().getResource("/" + PACK + path));
+        JsonObject biome;
+        try (var reader = new InputStreamReader(resources.getFirst().openStream(), StandardCharsets.UTF_8)) {
+            biome = JsonParser.parseReader(reader).getAsJsonObject();
+        }
+        var weather = new WeatherClient();
+        int rgb = Integer.decode(biome.getAsJsonObject("attributes").get(VISUAL + "fog_color").getAsString());
+        var fog = new FogData();
+        fog.color.set(ARGB.vector3fFromRGB24(rgb), 1);
+        fog.environmentalEnd = 1024;
+        fog.skyEnd = fog.renderDistanceEnd = 256;
+        fog.cloudEnd = 2048;
+        var original = FogDensity.Snapshot.of(fog);
+        weather.mist(fog, 0, 0, 0, 256, 256);
+        assertEquals(original, FogDensity.Snapshot.of(fog));
+        int water = Integer.decode(biome.getAsJsonObject("effects").get("water_color").getAsString());
+        assertEquals(water, weather.tint(water, weather.foamBand(0, 0, 0)));
     }
 
     @Test void waterTintAndUnderwaterVisibilityRemainSeparate() {

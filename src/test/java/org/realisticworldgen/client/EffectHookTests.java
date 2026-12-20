@@ -8,9 +8,13 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -64,6 +68,17 @@ class EffectHookTests {
                     var matches = owner.methods.stream().filter(m -> m.name.equals(selector)
                             || (m.name + m.desc).equals(selector)).toList();
                     assertFalse(matches.isEmpty(), owner.name + "." + selector);
+                    // A selector by name still resolves if a game method gains an argument,
+                    // as setupFog did in 26.4. Check the complete callback for each such hook.
+                    if (hook.desc.equals(Type.getDescriptor(Inject.class))) {
+                        for (var method : matches) {
+                            var arguments = new ArrayList<>(List.of(Type.getArgumentTypes(method.desc)));
+                            arguments.add(Type.getType(Type.getReturnType(method.desc).equals(Type.VOID_TYPE)
+                                    ? CallbackInfo.class : CallbackInfoReturnable.class));
+                            assertEquals(Type.getMethodDescriptor(Type.VOID_TYPE, arguments.toArray(Type[]::new)),
+                                    handler.desc, name + "." + handler.name + " for " + owner.name + "." + selector);
+                        }
+                    }
                     for (var item : sites) {
                         var at = (AnnotationNode) item;
                         if (!"INVOKE".equals(attribute(at, "value"))) continue;
