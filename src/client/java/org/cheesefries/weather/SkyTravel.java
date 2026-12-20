@@ -73,7 +73,7 @@ public final class SkyTravel {
     }
 
     // Only the frames contributing to the interpolated sample need to cover the camera.
-    private static boolean covered(AtmosphereNow now, double x, double z) {
+    public static boolean covered(AtmosphereNow now, double x, double z) {
         double a = now.alpha();
         return now.ready() && Double.isFinite(a)
                 && (a >= 1 || covers(now.frameA(), now.sourceId(), x, z))

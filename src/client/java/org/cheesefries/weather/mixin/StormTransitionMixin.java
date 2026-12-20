@@ -1,10 +1,14 @@
 package org.cheesefries.weather.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.fog.FogData;
+import org.cheesefries.weather.SkyTravel;
 import org.cheesefries.weather.StormTransition;
+import org.realisticworldgen.client.Air;
 import org.realisticworldgen.client.AirSky;
+import org.realisticworldgen.client.AtmosphereView;
 import org.realisticworldgen.client.FogDensityOption;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,6 +23,16 @@ abstract class StormTransitionMixin {
     @Shadow private static double eventSand;
     @Shadow private static double eventBlizzard;
     @Shadow private static double eventObscurity;
+
+    // The front tracker can see an old window's clamped storm during travel.
+    // Gate only its local cast before WG combines it with distant storm cues
+    // and eases the result. Snow and dust have their own event packets.
+    @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/AirStorm;gloom(DDD)D"))
+    private static double cheesefries$localGloom(double strength, Air.State state) {
+        if (strength <= 0 || !state.localWeather) return strength;
+        return SkyTravel.covered(AtmosphereView.player(), state.x, state.z) ? strength : 0;
+    }
 
     @Shadow static void applyEventFog(FogData fog, double strength, double sand, double snow) {
         throw new AssertionError();

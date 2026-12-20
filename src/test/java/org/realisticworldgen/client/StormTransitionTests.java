@@ -3,7 +3,9 @@ package org.realisticworldgen.client;
 import net.minecraft.client.renderer.fog.FogData;
 import org.cheesefries.weather.StormTransition;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.PlanetConfig.Topology;
 import org.realisticworldgen.planet.WeatherEventState;
+import org.realisticworldgen.planet.atmosphere.SkyTravelTests;
 
 import java.lang.reflect.Field;
 
@@ -25,6 +27,36 @@ class StormTransitionTests {
         fog.skyEnd = 256;
         fog.color.set(.2f, .3f, .6f, .75f);
         return fog;
+    }
+
+    @Test void localGloomUsesTheSameCameraCoverageAsRain() throws Exception {
+        var method = Class.forName("org.cheesefries.weather.mixin.StormTransitionMixin")
+                .getDeclaredMethod("cheesefries$localGloom", double.class, Air.State.class);
+        method.setAccessible(true);
+        var previous = AtmosphereView.player();
+        var air = new Air.State();
+        double gloom = AirStorm.gloom(.91, 0, 1);
+        assertTrue(gloom > 0);
+        try {
+            for (var topology : new Topology[]{Topology.BOUNDED, Topology.WRAPPED}) {
+                var west = SkyTravelTests.window(topology, 0, 4);
+                var east = SkyTravelTests.window(topology, 4, 4);
+                for (double alpha : new double[]{0, .5, 1}) {
+                    var now = SkyTravelTests.sample(west, east, alpha);
+                    AtmosphereView.publishForTest(now);
+                    for (double x : new double[]{-.125, .125, 256, 1024.125}) {
+                        air.x = x;
+                        air.localWeather = true;
+                        assertEquals(CameraRain.covered(now, x, 0) ? gloom : 0,
+                                (double) method.invoke(null, gloom, air));
+                        air.localWeather = false;
+                        assertEquals(gloom, (double) method.invoke(null, gloom, air));
+                    }
+                }
+            }
+        } finally {
+            AtmosphereView.publishForTest(previous);
+        }
     }
 
     @Test void openingAndShelteringKeepTheDistantBandFromSnapping() {

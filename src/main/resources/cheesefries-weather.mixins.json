@@ -11,6 +11,7 @@
     "CrownChunkMixin",
     "LeafDriftAccess",
     "PrecipitationEdgeMixin",
+    "RippleSurfaceMixin",
     "RiverLeafMixin",
     "RiverSeedMixin",
     "ShelterTravelMixin",
