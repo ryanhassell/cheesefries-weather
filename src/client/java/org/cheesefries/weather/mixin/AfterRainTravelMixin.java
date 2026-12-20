@@ -1,10 +1,13 @@
 package org.cheesefries.weather.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.SkyTravel;
 import org.objectweb.asm.Opcodes;
@@ -45,6 +48,25 @@ abstract class AfterRainTravelMixin {
             target = "Lorg/realisticworldgen/client/Air$State;distance(DDD)D"))
     private double cheesefries$spotDistance(Air.State state, double x, double y, double z) {
         return LeafSurface.loaded(state.level, x, z) ? state.distance(x, y, z) : Double.POSITIVE_INFINITY;
+    }
+
+    // Between surveys a water column can drain, freeze or change height. Check only
+    // visible impacts at cached heights. Drips and the live POOL ripple precede
+    // the first splash and already have their own placement rules.
+    @WrapWithCondition(method = "emit", require = 4, expect = 4, allow = 4,
+            slice = @Slice(from = @At(value = "FIELD", ordinal = 0, target =
+                    "Lnet/minecraft/core/particles/ParticleTypes;SPLASH:Lnet/minecraft/core/particles/SimpleParticleType;")),
+            at = @At(value = "INVOKE", target =
+                    "Lorg/realisticworldgen/client/Air;draw(Lorg/realisticworldgen/client/Air$State;Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
+    private boolean cheesefries$currentSurface(Air.State state, ParticleOptions particle,
+            double x, double y, double z, double dx, double dy, double dz) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        double water = state.waterSurface(bx, bz);
+        // Match the survey's dry offset too. A drained pond can have a bed
+        // directly below a cached ring without that ring being a dry impact.
+        return particle == ParticleTypes.SPLASH
+                ? water == Air.DRY && y == state.top(bx, bz) + 1.02
+                : y == water;
     }
 
     // The voice runs before the particle budget and never asks for a spot's weight.

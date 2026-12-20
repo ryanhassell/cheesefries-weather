@@ -1,6 +1,7 @@
 package org.realisticworldgen.client;
 
 import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.material.FogType;
 import org.junit.jupiter.api.Test;
 import org.realisticworldgen.planet.BlueGrottoOptics;
@@ -16,6 +17,29 @@ class WaterVisibilityTests {
         var f = type.getDeclaredField(name);
         f.setAccessible(true);
         return f;
+    }
+
+    @Test void dryBanksDoNotContributeToEitherBedCountAtPositiveOrNegativeHeights() throws Exception {
+        var mixin = Class.forName("org.cheesefries.weather.mixin.WaterTravelMixin");
+        var skip = mixin.getDeclaredMethod("cheesefries$dryBank", boolean.class, Air.State.class);
+        skip.setAccessible(true);
+        var cursor = field(mixin, "POS");
+        var saved = cursor.get(null);
+        var pos = new BlockPos.MutableBlockPos();
+        var state = new Air.State();
+        try {
+            cursor.set(null, pos);
+            for (int eye : new int[]{-10, 0, 63}) for (double height : new double[]{0, .01, .99}) {
+                state.y = eye + height;
+                for (int depth : new int[]{0, 1, 2, 39}) {
+                    pos.set(-16, eye - depth, 15);
+                    assertEquals(depth == 0, skip.invoke(null, false, state));
+                    assertEquals(true, skip.invoke(null, true, state));
+                }
+            }
+        } finally {
+            cursor.set(null, saved);
+        }
     }
 
     private static FogData scene(float end) {

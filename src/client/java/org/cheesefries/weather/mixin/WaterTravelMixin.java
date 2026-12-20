@@ -1,6 +1,8 @@
 package org.cheesefries.weather.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraft.core.BlockPos;
 import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.SkyTravel;
 import org.cheesefries.weather.WaterTransition;
@@ -17,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class WaterTravelMixin {
     @Shadow @Final private static int AROUND;
     @Shadow @Final private static int BED_GATE;
+    @Shadow @Final private static BlockPos.MutableBlockPos POS;
     @Shadow private static int depthGate;
     @Shadow private static int bedGate;
     @Shadow private static double turbidity;
@@ -43,6 +46,15 @@ abstract class WaterTravelMixin {
     @ModifyReturnValue(method = "tint", at = @At("RETURN"))
     private static float cheesefries$bedColor(float original, int channel) {
         return cheesefries$water.tint(channel, original);
+    }
+
+    // WG stops descending at the first non-water cell. At eye height that
+    // means it never entered water. Omit the bank from both sediment and
+    // total bed counts, while keeping a single layer of water sufficient.
+    @ModifyExpressionValue(method = "survey", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/block/state/BlockState;isAir()Z"))
+    private static boolean cheesefries$dryBank(boolean air, Air.State state) {
+        return air || POS.getY() >= Math.floor(state.y);
     }
 
     @Inject(method = "tick", at = @At("HEAD"))

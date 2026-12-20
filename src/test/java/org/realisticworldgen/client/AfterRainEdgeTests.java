@@ -12,6 +12,8 @@ import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.SimpleRemapper;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.realisticworldgen.planet.PlanetConfig.Topology;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
@@ -35,13 +37,53 @@ class AfterRainEdgeTests {
         for (var method : node.methods) for (var insn : method.instructions) {
             if (insn instanceof MethodInsnNode call && call.name.equals("landingRain"))
                 call.owner = Type.getInternalName(AfterRain.class);
+            if (insn instanceof FieldInsnNode field && field.name.equals("SPLASH"))
+                method.instructions.set(field, new LdcInsnNode(field.name));
+            if (insn instanceof MethodInsnNode call && call.owner.equals(Type.getInternalName(Air.State.class))
+                    && (call.name.equals("waterSurface") || call.name.equals("top"))) {
+                call.setOpcode(Opcodes.INVOKESTATIC);
+                call.desc = "(L" + call.owner + ";" + call.desc.substring(1);
+                call.owner = Type.getInternalName(AfterRainEdgeTests.class);
+            }
         }
         var writer = new ClassWriter(0);
         node.accept(new ClassRemapper(writer, new SimpleRemapper(Opcodes.ASM9, Map.of(
                 node.name, Type.getInternalName(AfterRainEdgeTests.class) + "Hooks",
+                "net/minecraft/core/particles/ParticleOptions", "java/lang/String",
                 Type.getInternalName(LeafSurface.class), Type.getInternalName(ParticleScene.copy(LeafSurface.class))))));
         var type = MethodHandles.lookup().defineHiddenClass(writer.toByteArray(), true).lookupClass();
         return type.getDeclaredConstructor().newInstance();
+    }
+
+    // Across the chunk edge, a full column, shallows, a drained bed and dry stone.
+    static double waterSurface(Air.State state, int x, int z) {
+        assertEquals(-1, z);
+        return switch (x) {
+            case -17 -> -10 + 8 / 9f;
+            case -16 -> -10 + 2 / 9f;
+            default -> Air.DRY;
+        };
+    }
+
+    static int top(Air.State state, int x, int z) {
+        return x == -15 ? -11 : -10;
+    }
+
+    @Test void cachedImpactsNeedTheSameSurfaceAtEmission() throws Exception {
+        var h = handlers();
+        var draw = h.getClass().getDeclaredMethod("cheesefries$currentSurface", Air.State.class, String.class,
+                double.class, double.class, double.class, double.class, double.class, double.class);
+        draw.setAccessible(true);
+        var state = new Air.State();
+        double full = -10 + 8 / 9f, shallow = -10 + 2 / 9f, stone = -10 + 1.02;
+        for (int x = -17; x <= -14; x++) {
+            for (double y : new double[]{full, shallow, stone}) {
+                assertEquals(x == -17 && y == full || x == -16 && y == shallow,
+                        draw.invoke(h, state, "RIPPLE", x + .9, y, -.1, 0., .5, 0.));
+                assertEquals(x == -14 && y == stone,
+                        draw.invoke(h, state, "SPLASH", x + .9, y, -.1, 0., .1, 0.));
+            }
+        }
     }
 
     @Test void aClampedStormCannotStartOrProlongDripsAcrossThePacketEdge() throws Exception {
