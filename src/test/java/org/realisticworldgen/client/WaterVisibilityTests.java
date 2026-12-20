@@ -66,6 +66,48 @@ class WaterVisibilityTests {
         assertTrue(AirSky.keepSpeck());
     }
 
+    @Test void sedimentCannotTurnTheVanillaNegativeWaterStartIntoExtraCameraFog() throws Exception {
+        var mixin = Class.forName("org.cheesefries.weather.mixin.UnderwaterFogMixin");
+        var murk = field(mixin, "murk");
+        var hook = mixin.getDeclaredMethod("cheesefries$waterStart", FogData.class, FogType.class,
+                org.spongepowered.asm.mixin.injection.callback.CallbackInfo.class);
+        hook.setAccessible(true);
+        try {
+            double full = AirWater.turbidity(1, 0, 0, 0, 1);
+            // 26.3 defaults to -8..96, with a .25 minimum vision multiplier on entry.
+            for (float far : new float[]{6, 10, 24, 48, 96}) {
+                double previous = 0;
+                for (int step = 0; step <= 80; step++) {
+                    double amount = full * step / 80;
+                    murk.setDouble(null, amount);
+                    var fog = scene(far);
+                    fog.environmentalStart = AirWater.start(-8, amount);
+                    var color = new org.joml.Vector4f(fog.color);
+                    hook.invoke(null, fog, FogType.WATER, null);
+                    assertEquals(far, fog.environmentalEnd);
+                    assertEquals(color, fog.color);
+                    double end = AirWater.end(far, amount);
+                    double start = fog.environmentalStart;
+                    assertEquals(8 / (far + 8.), -start / (end - start), 1e-6);
+                    double atTwo = (2 - start) / (end - start);
+                    assertTrue(atTwo >= previous - 1e-6);
+                    previous = atTwo;
+                    if (far <= 10) assertEquals(-8, start);
+                    if (step == 80) assertEquals(Math.min(10, far), end);
+                }
+            }
+            for (var medium : FogType.values()) {
+                var fog = scene(96);
+                if (medium == FogType.WATER) fog.environmentalStart = 2;
+                var original = FogDensity.Snapshot.of(fog);
+                hook.invoke(null, fog, medium, null);
+                assertEquals(original, FogDensity.Snapshot.of(fog));
+            }
+        } finally {
+            murk.setDouble(null, 0);
+        }
+    }
+
     @Test void submergedPortalClearsMurkAndReportsWhenTheNextSurveyRuns() throws Exception {
         var depth = field(WaterLight.class, "depthGate");
         var bed = field(WaterLight.class, "bedGate");

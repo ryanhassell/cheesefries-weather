@@ -11,17 +11,30 @@ import org.realisticworldgen.planet.atmosphere.WeatherFrame;
 
 /** A discontinuous camera move only ends the old fog transition when the destination is sampled. */
 public final class SkyTravel {
-    private double x = Double.NaN, y, z;
+    public interface Arrival {
+        boolean cheesefries$waterArrival();
+    }
 
-    public void clear() { x = Double.NaN; }
+    private double x = Double.NaN, y, z;
+    private boolean submerged, waterArrival;
+
+    public void clear() {
+        x = Double.NaN;
+        submerged = waterArrival = false;
+    }
 
     public boolean moved(AtmosphereNow now, double x, double y, double z) {
         return moved(now, x, y, z, null);
     }
 
     public boolean needsSurvey(AtmosphereNow now, Air.State state) {
-        return moved(now, state.x, state.y, state.z, state.level);
+        boolean arrival = moved(now, state.x, state.y, state.z, state.level);
+        waterArrival = arrival && submerged && state.underwater;
+        submerged = state.underwater;
+        return arrival;
     }
+
+    public boolean waterArrival() { return waterArrival; }
 
     public static void surveyed(Air.State state) {
         if (state.underground && !state.underwater) {

@@ -1,0 +1,118 @@
+package org.realisticworldgen.client;
+
+import net.minecraft.client.renderer.fog.FogData;
+import org.cheesefries.weather.StormTransition;
+import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.WeatherEventState;
+
+import java.lang.reflect.Field;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.realisticworldgen.planet.WeatherEventState.Kind.BLIZZARD;
+import static org.realisticworldgen.planet.WeatherEventState.Kind.SANDSTORM;
+
+class StormTransitionTests {
+    private static Field field(String name) throws Exception {
+        var field = AirSky.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static FogData scene() {
+        var fog = new FogData();
+        fog.environmentalEnd = 1024;
+        fog.cloudEnd = 2048;
+        fog.skyEnd = 256;
+        fog.color.set(.2f, .3f, .6f, .75f);
+        return fog;
+    }
+
+    @Test void snowAndSandHandoversKeepTheHorizonBetweenTheirOwnLimits() throws Exception {
+        var strength = field("eventObscurity");
+        var sand = field("eventSand");
+        var snow = field("eventBlizzard");
+        var events = new WeatherEventState[]{new WeatherEventState(BLIZZARD, 1, 0, false, 22),
+                new WeatherEventState(SANDSTORM, 1, 0, false, 22)};
+        try {
+            for (int from = 0; from <= 1; from++) {
+                AirSky.forget();
+                double last = 0;
+                for (int tick = -90; tick <= 90; tick++) {
+                    AirSky.tickEventFog(events[tick <= 0 ? from : 1 - from], false, false, true);
+                    if (tick < 0) continue;
+                    var fog = scene();
+                    double opacity = strength.getDouble(null);
+                    double dust = sand.getDouble(null), ice = snow.getDouble(null);
+                    if (dust > .001 && ice > .001)
+                        StormTransition.blend(fog, opacity, dust, ice, AirSky::applyEventFog);
+                    else AirSky.applyEventFog(fog, opacity, dust, ice);
+                    assertTrue(fog.environmentalEnd >= 10 && fog.environmentalEnd <= 15);
+                    if (tick > 0) assertEquals(last, fog.environmentalEnd, .1, "tick " + tick);
+                    assertEquals(fog.environmentalEnd, fog.skyEnd);
+                    assertEquals(fog.environmentalEnd, fog.cloudEnd);
+                    assertEquals(.75f, fog.color.w);
+                    last = fog.environmentalEnd;
+                }
+            }
+        } finally {
+            AirSky.forget();
+        }
+    }
+
+    @Test void cancellingMidTransitionReleasesTheLastTracesOfBothStorms() {
+        float previous = 0;
+        for (int tick = 0; tick < 35; tick++) {
+            double sand = (35 - tick) * .0125, snow = sand + .005;
+            var fog = scene();
+            StormTransition.blend(fog, .88 - tick * .0125, sand, snow, AirSky::applyEventFog);
+            assertTrue(fog.environmentalEnd >= previous);
+            assertTrue(fog.environmentalEnd < 2 * previous || tick == 0);
+            previous = fog.environmentalEnd;
+        }
+        assertTrue(previous > 384, "last overlapping tick should already be clearing");
+    }
+
+    @Test void aShorterIncomingRestrictionAlwaysWins() {
+        var fog = scene();
+        fog.environmentalStart = -1;
+        fog.environmentalEnd = 5;
+        fog.skyEnd = 4;
+        fog.cloudEnd = 3;
+        StormTransition.blend(fog, 1, .5, .5, AirSky::applyEventFog);
+        assertEquals(-1, fog.environmentalStart);
+        assertEquals(5, fog.environmentalEnd);
+        assertEquals(4, fog.skyEnd);
+        assertEquals(3, fog.cloudEnd);
+    }
+
+    @Test void sandColorsTheSceneOnceAndStandaloneDustIsRetained() throws Exception {
+        var mixin = Class.forName("org.cheesefries.weather.mixin.StormTransitionMixin");
+        var tail = mixin.getDeclaredMethod("cheesefries$remainingDust", double.class);
+        tail.setAccessible(true);
+        var sand = mixin.getDeclaredField("eventSand");
+        var obscurity = mixin.getDeclaredField("eventObscurity");
+        sand.setAccessible(true);
+        obscurity.setAccessible(true);
+        try {
+            for (double amount : new double[]{.0125, .25, .5, .75, .88, 1}) {
+                sand.setDouble(null, amount);
+                obscurity.setDouble(null, amount);
+                var fog = scene();
+                var separate = scene();
+                SandstormFogPolicy.apply(fog, amount);
+                SandstormFogPolicy.tint(separate, amount);
+                assertEquals(separate.color, fog.color, "paired policy already adds the wall tint");
+                var once = FogDensity.Snapshot.of(fog);
+                SandstormFogPolicy.tint(fog, (double) tail.invoke(null, amount));
+                assertEquals(once, FogDensity.Snapshot.of(fog));
+                sand.setDouble(null, 0);
+                assertEquals(amount, (double) tail.invoke(null, amount));
+                obscurity.setDouble(null, 0);
+                assertEquals(amount, (double) tail.invoke(null, amount));
+            }
+        } finally {
+            sand.setDouble(null, 0);
+            obscurity.setDouble(null, 0);
+        }
+    }
+}
