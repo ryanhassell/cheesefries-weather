@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## E12 follow-up on 50 and 52
+
+Minecraft 26.3 moves the open-air fog start behind the camera during rain. A negative start of −160 blocks and an end of 768 yield 17.24% fog at the eye. Holding the start fixed while shortening the end increased that near opacity and could obscure nearby water and terrain. WeatherClient now preserves the incoming ratio between negative start and end. It uses WG's FogDensityOption and FogDensity.end so the 0–200% slider still controls the horizon. Positive starts, underwater fog, already short restrictions and precipitation rates are unchanged.
+
+RainFogTests used 256 exposed, liquid-only samples on the paired 26.3 classes. Seeds 243, 847, 12345 and −431 supplied Core's texture multiplier across 64 positions each with four base rain strengths. After the WG smoother settled, the 26.3 linear fog formula at two blocks peaked at .459839 before and .181021 after. Maximum extra fog at the eye fell from .281748 to less than .000001. The distant horizon shortened in the same 192 of 256 samples. Two checks failed on 5a7228b. All 173 isolated strict checks passed afterward, including 41 slider settings, snow and sand limits and the E11 leaf fixture.
+
+These samples measure the visibility of nearby objects during rain. The addon cannot control precipitation frequency or storm duration. Those require separate Core and WG sampling in ordinary play. No natural duration, live rendering or GPU comparison is claimed.
+
 ## E11 follow-up on 53
 
 Carried fallback leaves now stop on the first blocked horizontal move, as they already did on landing. Minecraft 26.3 clears the blocked velocity in Particle.move. Previously WindLeafMixin overwrote it on each following tick. Near-zero rounding, motion parallel to the wall, ordinary drops, fluid height checks and WG river routing retain their own handling.

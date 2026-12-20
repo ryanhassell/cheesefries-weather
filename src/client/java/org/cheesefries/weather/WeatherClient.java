@@ -5,6 +5,8 @@ import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.fog.FogData;
 import org.realisticworldgen.client.AtmosphereSkyMapping;
+import org.realisticworldgen.client.FogDensity;
+import org.realisticworldgen.client.FogDensityOption;
 import org.realisticworldgen.client.WeatherVisuals;
 
 /** One client-local weather layer. Section workers only use the stateless rapid functions. */
@@ -78,6 +80,13 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
         // after the density slider is applied, turning a moving bank into a hard wall.
         if (fog.environmentalStart > 0) {
             fog.environmentalStart = (float) (depth * Math.min(fog.environmentalStart / far, 1 - .76 * density));
+        } else if (fog.environmentalStart < 0 && fog.environmentalEnd < far) {
+            // Vanilla rain starts behind the camera. Preserve its near opacity as the
+            // horizon contracts. WG only scales decreases in start distance. This
+            // start increases toward zero, so use the final horizon here, including 0%.
+            double slider = FogDensityOption.density();
+            float end = FogDensity.end((float) far, fog.environmentalEnd, slider, FogDensity.minEnd(deck, slider));
+            fog.environmentalStart *= end / far;
         }
         double pull = Math.max(0, range - depth);
         double cover = smooth(deck);

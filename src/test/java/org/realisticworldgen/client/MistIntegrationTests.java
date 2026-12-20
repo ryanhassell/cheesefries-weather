@@ -274,4 +274,20 @@ class MistIntegrationTests {
             assertEquals(f.environmentalEnd, f.cloudEnd);
         }
     }
+
+    @Test void inheritedRainDoesNotUndoStormLimits() {
+        for (double sand : new double[]{0, 1}) {
+            var f = scene();
+            f.environmentalStart = -160;
+            f.environmentalEnd = 768;
+            var before = FogDensity.Snapshot.of(f);
+            client.mist(f, 0, 0, .5, 120, 256);
+            AirSky.applyEventFog(f, 1, sand, 1 - sand);
+            FogDensity.scale(f, before, 1, 1);
+            assertEquals(sand == 1 ? 8 : 10, f.environmentalEnd);
+            assertTrue(f.environmentalStart < f.environmentalEnd);
+            assertEquals(f.environmentalEnd, f.skyEnd);
+            assertEquals(f.environmentalEnd, f.cloudEnd);
+        }
+    }
 }
