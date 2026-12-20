@@ -7,6 +7,7 @@
     "AirSkyAccess",
     "AshBedMixin",
     "AtmosphereSkyAccess",
+    "CloudWindowMixin",
     "CrownChunkMixin",
     "LeafDriftAccess",
     "PrecipitationEdgeMixin",

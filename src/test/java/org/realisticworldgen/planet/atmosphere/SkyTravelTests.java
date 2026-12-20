@@ -3,6 +3,7 @@ package org.realisticworldgen.planet.atmosphere;
 import org.cheesefries.weather.SkyTravel;
 import org.junit.jupiter.api.Test;
 import org.realisticworldgen.client.Air;
+import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.planet.PlanetConfig.Topology;
 
 import java.util.List;
@@ -31,6 +32,49 @@ public class SkyTravelTests {
         assertTrue(travel.moved(now, 210, 145, 46));
         travel.clear();
         assertFalse(travel.moved(now, -400, 80, 0));
+    }
+
+    @Test void clampedEdgeStormCannotBuildFogWhileTheDestinationsWindowIsMissing() {
+        var west = window(Topology.BOUNDED, 0, 4);
+        var east = window(Topology.BOUNDED, 4, 4);
+        var sky = new AtmosphereSkyMapping.Smoother();
+        for (int tick = 0; tick < 60; tick++) {
+            double range = tick < 30 ? 256 : 384;
+            var storm = new AtmosphereSkyMapping.Input(true, .99, 1, true, 8, 1, 1, 200, 144, range);
+            var packet = tick < 20 ? sample(west, west, .5) : sample(west, east, .5);
+            sky.step(SkyTravel.localSky(storm, packet, 256, 0), 154, 1, 0x445566);
+            assertEquals(range, sky.fogEnd());
+            assertEquals(0, sky.cloudShare());
+            assertEquals(0, sky.underWeight());
+            assertEquals(0, sky.rain());
+            assertEquals(0, sky.thunder());
+        }
+        var storm = new AtmosphereSkyMapping.Input(true, .99, 1, true, 8, 1, 1, 200, 144, 384);
+        var local = SkyTravel.localSky(storm, sample(west, east, 1), 256, 0);
+        assertSame(storm, local);
+        sky.step(local);
+        assertEquals(.02, sky.rain(), 1e-6);
+        assertEquals(.02, sky.cloudShare(), 1e-6);
+    }
+
+    @Test void aShortDataGapUsesNormalFadingAndDoesNotEraseARealStorm() {
+        var storm = new AtmosphereSkyMapping.Input(true, 1, 1, true, 8, 1, 0, 0, 144, 256);
+        var west = window(Topology.BOUNDED, 0, 4);
+        var sky = new AtmosphereSkyMapping.Smoother();
+        for (int tick = 0; tick < 55; tick++) sky.step(storm);
+        var frame = sample(west, west, 0);
+        assertSame(storm, SkyTravel.localSky(storm, frame, -.125, 0));
+        sky.step(SkyTravel.localSky(storm, frame, 0, 0));
+        assertEquals(.98, sky.rain(), 1e-6);
+        assertEquals(.98, sky.cloudShare(), 1e-6);
+        var seam = window(Topology.WRAPPED, 6, 4);
+        for (double x : new double[]{511, -511}) {
+            assertSame(storm, SkyTravel.localSky(storm, sample(seam, seam, .5), x, 0));
+        }
+        var clear = AtmosphereSkyMapping.Input.clear(256);
+        assertSame(clear, SkyTravel.localSky(clear, AtmosphereNow.EMPTY, 0, 0));
+        assertEquals(clear, SkyTravel.localSky(storm, sample(west, west, Double.NaN), -1, 0));
+        assertEquals(clear, SkyTravel.localSky(storm, AtmosphereNow.EMPTY, 0, 0));
     }
 
     @Test void waitForBothContributingWindowsAndDoNotConsumeTheJumpTwice() {

@@ -4,6 +4,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
 import org.realisticworldgen.client.Air;
 import org.realisticworldgen.client.AirSky;
+import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.client.CloudFog;
 import org.realisticworldgen.planet.PlanetConfig.Topology;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
@@ -25,6 +26,12 @@ public final class SkyTravel {
 
     public boolean moved(AtmosphereNow now, double x, double y, double z) {
         return moved(now, x, y, z, null);
+    }
+
+    /** Ease toward WG's missing-data sky instead of importing a distant packet's edge storm. */
+    public static AtmosphereSkyMapping.Input localSky(AtmosphereSkyMapping.Input input, AtmosphereNow now,
+                                                       double x, double z) {
+        return !input.ready() || covered(now, x, z) ? input : AtmosphereSkyMapping.Input.clear(input.renderEnd());
     }
 
     public boolean needsSurvey(AtmosphereNow now, Air.State state) {
@@ -49,11 +56,8 @@ public final class SkyTravel {
         // Match the 26.3 position packet's long move boundary. A wrapped seam is local travel.
         boolean jump = dx * dx + dy * dy + dz * dz > 64 * 64;
         if (jump) {
-            double a = now.alpha();
-            if (!now.ready() || !Double.isFinite(a) || !(now.staleFactor() > 0)
-                    || (a < 1 && !covers(now.frameA(), now.sourceId(), x, z))
-                    || (a > 0 && !covers(now.frameB(), now.sourceId(), x, z))) return false;
-            var frame = a > 0 ? now.frameB() : now.frameA();
+            if (!(now.staleFactor() > 0) || !covered(now, x, z)) return false;
+            var frame = now.alpha() > 0 ? now.frameB() : now.frameA();
             if (frame.topology() == Topology.WRAPPED) {
                 dx = Math.IEEEremainder(dx, frame.globalCellsX() * frame.cellWidth());
                 dz = Math.IEEEremainder(dz, frame.globalCellsZ() * frame.cellWidth());
@@ -68,7 +72,14 @@ public final class SkyTravel {
         return jump;
     }
 
-    // Outside a received window the sampler can return a clamped border reading.
+    // Only the frames contributing to the interpolated sample need to cover the camera.
+    private static boolean covered(AtmosphereNow now, double x, double z) {
+        double a = now.alpha();
+        return now.ready() && Double.isFinite(a)
+                && (a >= 1 || covers(now.frameA(), now.sourceId(), x, z))
+                && (a <= 0 || covers(now.frameB(), now.sourceId(), x, z));
+    }
+
     private static boolean covers(WeatherFrame frame, long source, double x, double z) {
         if (frame == null || frame.sourceId() != source) return false;
         double width = frame.cellWidth();

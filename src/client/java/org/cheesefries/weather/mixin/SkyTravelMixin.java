@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AtmosphereSkyMapping.Smoother.class)
@@ -39,18 +40,19 @@ abstract class SkyTravelMixin {
         cheesefries$travel.clear();
     }
 
-    @Inject(method = CHEESEFRIES_STEP, at = @At("HEAD"))
-    private void cheesefries$sample(AtmosphereSkyMapping.Input input, double base, double cloud, int color,
-                                    CallbackInfo ci) {
+    @ModifyVariable(method = CHEESEFRIES_STEP, at = @At("HEAD"), argsOnly = true)
+    private AtmosphereSkyMapping.Input cheesefries$sample(AtmosphereSkyMapping.Input input) {
         cheesefries$previousWeight = underWeight;
         cheesefries$jump = false;
         var client = Minecraft.getInstance();
-        if (client == null || client.player == null) return;
+        if (client == null || client.player == null) return input;
         var player = client.player;
         // An unready Input.clear has no camera height. Continue tracking ordinary
         // movement through packet gaps without consuming a jump on a missing sample.
         var now = input.ready() ? AtmosphereView.player() : AtmosphereNow.EMPTY;
-        cheesefries$jump = cheesefries$travel.moved(now, player.getX(), player.getEyeY(), player.getZ());
+        double x = player.getX(), z = player.getZ();
+        cheesefries$jump = cheesefries$travel.moved(now, x, player.getEyeY(), z);
+        return SkyTravel.localSky(input, now, x, z);
     }
 
     @Inject(method = CHEESEFRIES_STEP, at = @At("RETURN"))
