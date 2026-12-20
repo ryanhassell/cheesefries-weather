@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Canopy water after travel into clear air · 62
+
+In a bounded 26.3 fixture, 160 ticks at camera rain .8 followed by 180 ticks at zero stopped the primary CameraRain display and landing effect immediately. A 128- or 800-block move still took 3,599 wet ticks, .4324 stored water and .146 throughfall to the dry site. Both canopy drip strengths stayed above the audio eligibility threshold for all 180 ticks. This is local rain memory, separate from precipitation frequency.
+
+Weather now treats a covered long move as a fresh site for AfterRain's existing survey clock. The hook is optional on older WG versions lacking that clock. In Fabric Knot the paired AfterRain.want, voice and CameraRain ran on supplied canopy cover and camera samples. The dry long arrivals retained zero wet ticks, storage and throughfall. Stationary, one-block, 64-block and wrapped 511 → −511 controls kept their cooling canopy for all 180 ticks. A second jump back to rain recorded .789 landing strength and a new 3,600-tick timer even with voice called first. The hook only invalidates client history and does not modify measured precipitation, surface wetness or hazards. Coverage gaps and repeated same-tick calls are covered by AfterRainTravelTests. All 209 strict checks passed. Actual rainfall frequency in natural terrain and audio playback remain unmeasured.
+
 ## Wind collisions just before water entry · 53
 
 In a 26.3 RiverLeafParticle fixture a wall stopped a falling leaf at the water's edge. Its horizontal position stopped changing, but LeafDrift inherited the requested wind velocity on the next tick. In the first example this was .0818 blocks per tick into the wall. Even with a .15-block-per-tick current flowing away from the wall, all 32 tested phases snagged on entry. WG holds a snag for at least 60 ticks.
