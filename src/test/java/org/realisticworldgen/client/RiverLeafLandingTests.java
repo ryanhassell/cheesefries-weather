@@ -46,6 +46,66 @@ class RiverLeafLandingTests {
         return leaf;
     }
 
+    @Test void cameraEdgeSoftensWithoutChangingCurrentOrLifetime() throws Exception {
+        try (var scene = new ParticleScene()) {
+            scene.sample = p -> p.getY() == 0 ? ParticleScene.WATER : ParticleScene.AIR;
+            scene.river = Vec3.ZERO;
+            var leaf = spawn(.4);
+            var state = (LeafDrift.State) drift.get(leaf);
+            try {
+                for (int tick = 0; tick < 40; tick++) leaf.tick();
+                assertEquals(LeafDrift.Mode.FLOAT, state.mode);
+                float prior = 1, worst = 0;
+                for (int frame = 0; frame <= 36; frame++) {
+                    var box = leaf.getBoundingBox();
+                    double d = 40 + frame * .25;
+                    scene.camera = new Vec3(box.getCenter().x + d, box.minY, box.getCenter().z);
+                    leaf.tick();
+                    if (leaf.isAlive()) tail.invoke(leaf, (Object) null);
+                    float next = leaf.isAlive() ? ParticleScene.value(leaf, "alpha") : 0;
+                    worst = Math.max(worst, Math.abs(next - prior));
+                    prior = next;
+                    assertEquals(1, state.alpha);
+                    if (d < 48) assertTrue(leaf.isAlive());
+                    if (!leaf.isAlive()) break;
+                }
+                System.out.printf("River leaf maximum alpha step at camera edge %.4f%n", worst);
+                assertFalse(leaf.isAlive());
+                assertEquals(0, live.getInt(null));
+                assertTrue(worst < .06);
+            } finally {
+                leaf.remove();
+            }
+        }
+    }
+
+    @Test void aStationaryCameraDoesNotCompoundTheRiverFadeOrInterfereWithSinking() throws Exception {
+        try (var scene = new ParticleScene()) {
+            scene.sample = p -> p.getY() == 0 ? ParticleScene.WATER : ParticleScene.AIR;
+            var leaf = spawn(.4);
+            var state = (LeafDrift.State) drift.get(leaf);
+            try {
+                for (int i = 0; i < 40; i++) leaf.tick();
+                state.snagged = true;
+                state.snagHold = 40;
+                var box = leaf.getBoundingBox();
+                var edge = new Vec3(box.getCenter().x + 44, box.minY, box.getCenter().z);
+                scene.camera = edge;
+                for (int tick = 0; tick < 24; tick++) {
+                    if (tick == 20) state.startSink();
+                    if (tick == 23) scene.camera = Vec3.ZERO;
+                    leaf.tick();
+                    int reads = scene.reads.size();
+                    tail.invoke(leaf, (Object) null);
+                    assertEquals(reads, scene.reads.size());
+                    assertEquals((tick < 23 ? .5 : 1) * state.alpha, ParticleScene.value(leaf, "alpha"), .001);
+                }
+            } finally {
+                leaf.remove();
+            }
+        }
+    }
+
     @Test void divertedLeavesStopAtTheSnowBankAndReleaseTheParticleSlot() throws Exception {
         try (var scene = new ParticleScene()) {
             for (int layers : new int[]{1, 2, 3, 4, 5, 6, 7, 8, -1}) {

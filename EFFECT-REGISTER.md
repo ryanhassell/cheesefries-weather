@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Leaf cutoff and distant work · 53
+
+The 26.3 particle group still ticks a live particle after the player travels away. In the carried fallback path, 32 leaves from seeds 243, 847, 12345 and −431 continued for 9,568 ticks and as many explicit block reads after a 128-block move. Weather now checks the initialized camera before stepping a flight. A carried leaf stays full size through 48 blocks, tapers to zero by 64 and retires there. Replaying the move gave zero extra ticks and reads. No vanilla or third-party drops received a flight.
+
+FallingParticle uses an opaque quad. A test drop released at Y28 still showed its full sprite at Y11.113 on tick 300, just before removal. The final 12 ticks now taper its sprite to zero without changing movement, lifetime or collision size. Controls used still air and winds of 5 and 18 m/s. A returning camera restored the original size, paused frames did no work and uninitialized cameras left the flight alone.
+
+RiverLeafParticle already removes its translucent leaves beyond 48 blocks. In a quarter-block camera sweep the largest opacity step was 1.0000. Applying AirBudget.fade over the last eight blocks to the freshly written display alpha reduced it to .0468. A stationary snag at 44 blocks held half opacity for 20 ticks, then respected WG's sink alpha and restored the correct value on camera return. Current, drift, live count and the 48-block cutoff stayed with WG. No additional terrain queries were made for floating leaves. All 206 strict tests and the Fabric transformation smoke check passed. These are headless motion, alpha and work counts. GPU timing and the perceived transition still need a visual pass.
+
 ## Low cloud haze during entry and exit · 57
 
 The active route is AtmosphereSkyMapping.Smoother → AtmosphereSky.underDeckHaze → CloudStyleRouter.frameValues → CloudFrameValues.inverseVisibility → cloud_frame.glsl cloud_haze. The mesh and march shaders both use it. A .02 weight step near full cover took the visibility length from 232 to 160 blocks at darkness .70 and normal fog density. At 200% density and darkness .50 the last step went from 489.6 to 160. Cloud haze changed by 5 and 13 of 32 shader steps respectively.

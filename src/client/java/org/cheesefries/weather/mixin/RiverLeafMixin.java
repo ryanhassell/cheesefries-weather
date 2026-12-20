@@ -24,7 +24,11 @@ abstract class RiverLeafMixin extends SingleQuadParticle {
     private void cheesefries$snowBank(CallbackInfo ci) {
         // A leaf released near water can land on the bank instead. WG drops the
         // flight on handoff, so floating, snagged and sinking leaves stay with WG.
-        if (flight == null || removed) return;
+        if (removed) return;
+        // WG writes fresh drift alpha every tick and culls beyond 48 blocks. Fade
+        // just the rendered alpha, so a returning camera restores the current drift.
+        alpha *= LeafSurface.cameraFade(x, y, z, 40, 48);
+        if (flight == null) return;
         var pos = BlockPos.containing(x, y, z);
         if (LeafSurface.snow(level.getBlockState(pos), level, pos, y)) remove();
     }
