@@ -2,6 +2,7 @@ package org.realisticworldgen.planet.atmosphere;
 
 import org.cheesefries.weather.SkyTravel;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.client.Air;
 import org.realisticworldgen.planet.PlanetConfig.Topology;
 
 import java.util.List;
@@ -53,6 +54,21 @@ class SkyTravelTests {
         assertFalse(travel.moved(now, -200, 70, 0));
         for (int x = -199; x < 200; x++) assertFalse(travel.moved(AtmosphereNow.EMPTY, x, 70, 0));
         assertFalse(travel.moved(now, 200, 70, 0));
+    }
+
+    @Test void aLongJumpRequestsJustOneLocalSurveyWhenCovered() {
+        var travel = new SkyTravel();
+        var state = new Air.State();
+        var west = window(Topology.BOUNDED, 0, 4);
+        var east = window(Topology.BOUNDED, 4, 4);
+        state.x = -256;
+        assertFalse(travel.needsSurvey(sample(west, west, 0), state));
+        state.x += 64;
+        assertFalse(travel.needsSurvey(sample(west, west, 0), state));
+        state.x = 256;
+        assertFalse(travel.needsSurvey(sample(west, east, .5), state));
+        assertTrue(travel.needsSurvey(sample(east, east, .5), state));
+        assertFalse(travel.needsSurvey(sample(east, east, .5), state));
     }
 
     @Test void wrappedSeamDoesNotLookLikeAWorldWidthJump() {

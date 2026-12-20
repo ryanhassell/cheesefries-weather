@@ -1,5 +1,10 @@
 package org.cheesefries.weather;
 
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.SectionPos;
+import org.realisticworldgen.client.Air;
+import org.realisticworldgen.client.AirSky;
+import org.realisticworldgen.client.CloudFog;
 import org.realisticworldgen.planet.PlanetConfig.Topology;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
 import org.realisticworldgen.planet.atmosphere.WeatherFrame;
@@ -11,6 +16,21 @@ public final class SkyTravel {
     public void clear() { x = Double.NaN; }
 
     public boolean moved(AtmosphereNow now, double x, double y, double z) {
+        return moved(now, x, y, z, null);
+    }
+
+    public boolean needsSurvey(AtmosphereNow now, Air.State state) {
+        return moved(now, state.x, state.y, state.z, state.level);
+    }
+
+    public static void surveyed(Air.State state) {
+        if (state.underground && !state.underwater) {
+            AirSky.forget();
+            CloudFog.capture(null);
+        }
+    }
+
+    private boolean moved(AtmosphereNow now, double x, double y, double z, ClientLevel level) {
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
         double dx = x - this.x, dy = y - this.y, dz = z - this.z;
         // Match the 26.3 position packet's long move boundary. A wrapped seam is local travel.
@@ -26,6 +46,8 @@ public final class SkyTravel {
                 dz = Math.IEEEremainder(dz, frame.globalCellsZ() * frame.cellWidth());
                 jump = dx * dx + dy * dy + dz * dz > 64 * 64;
             }
+            if (jump && level != null && !level.getChunkSource().hasChunk(
+                    SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) return false;
         }
         this.x = x;
         this.y = y;
