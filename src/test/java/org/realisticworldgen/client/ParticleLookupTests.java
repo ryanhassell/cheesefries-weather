@@ -86,6 +86,7 @@ class ParticleLookupTests {
         System.out.printf("Water RGB %06x, silt over deep water %s, tints %s%n",
                 MapColor.WATER.col, rgb(bed), scene.tints);
         assertTrue(scene.reads.size() <= SiltParticle.BED_SEARCH + 1);
+        if (scene.tints.isEmpty()) assertTint(bed, 0x9a8e7a, .30f);
         expire(bed);
         EffectProbe.check(scene.tints.isEmpty(), "deep silt sampled water as the streambed");
     }

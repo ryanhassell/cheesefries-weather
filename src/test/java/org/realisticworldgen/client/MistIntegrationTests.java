@@ -5,6 +5,8 @@ import net.minecraft.world.level.material.FogType;
 import org.cheesefries.weather.WeatherClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
+import org.realisticworldgen.client.clouds.HazeModel;
+import org.realisticworldgen.planet.atmosphere.WeatherSampler;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -112,6 +114,44 @@ class MistIntegrationTests {
                 if (range != 128 || tick >= 20) assertEquals(.4, smoother.cloudShare(), 1e-6);
             }
         }
+    }
+
+    @Test @Tag("wg-followup") void realCloudVisibilityDoesNotTurnAViewChangeIntoAWhiteout() {
+        // WeatherSampler emits inCloud and visibility together, even in dry air. The previous
+        // partial-deck fixture gave the smoother clear visibility, masking the coupled signal.
+        double cloud = .5;
+        double visibility = 1 / (1 / WeatherSampler.CLEAR_VISIBILITY + cloud / 10);
+        var smoother = new AtmosphereSkyMapping.Smoother();
+        var initial = new AtmosphereSkyMapping.Input(true, .7, .5, false, visibility, cloud, 0, 0, 90, 64);
+        for (int i = 0; i < 55; i++) smoother.step(initial);
+        for (double slider : new double[]{1, 2, .5, 0}) {
+            Float first = null;
+            for (int range : new int[]{64, 512, 128, 32, 256, 64}) {
+                smoother.step(new AtmosphereSkyMapping.Input(true, .7, .5, false, visibility, cloud, 0, 0, 90, range));
+                assertEquals(cloud, smoother.cloudShare(), 1e-6);
+                assertEquals(24, smoother.fogEnd(), 1e-6);
+                var f = scene();
+                var baseline = FogDensity.Snapshot.of(f);
+                client.mist(f, 0, 0, smoother.cloudShare(), smoother.fogEnd(), range);
+                FogDensity.scale(f, baseline, slider, smoother.cloudShare());
+                if (first == null) first = f.environmentalEnd;
+                System.out.printf("%.1fx at %d blocks: terrain %.3f, whiteout %.6f%n", slider, range,
+                        f.environmentalEnd, HazeModel.whiteout(f.environmentalEnd));
+                assertEquals(HazeModel.whiteout(first), HazeModel.whiteout(f.environmentalEnd), 1e-6);
+                assertEquals(first.floatValue(), f.environmentalEnd, 1e-4f);
+            }
+        }
+    }
+
+    @Test void saturatedVisibilityAndTheSameBankDoNotCompound() {
+        var bank = scene();
+        client.mist(bank, 1, 0, 0, 256, 256);
+        var both = scene();
+        client.mist(both, 1, 0, 0, 24, 256);
+        assertEquals(FogDensity.Snapshot.of(bank), FogDensity.Snapshot.of(both));
+        var deck = scene();
+        client.mist(deck, 1, 0, 1, 20, 256);
+        assertTrue(deck.environmentalEnd < bank.environmentalEnd);
     }
 
     @Test void nearCameraRestrictionDoesNotCauseUnrelatedCloudJump() {

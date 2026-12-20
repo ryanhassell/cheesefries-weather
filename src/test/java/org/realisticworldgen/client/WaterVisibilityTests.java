@@ -91,6 +91,8 @@ class WaterVisibilityTests {
             }
             EffectProbe.check(depth.getInt(null) <= 1 && bed.getInt(null) <= 1,
                     "wet portal should remeasure light and sediment on arrival");
+            EffectProbe.check(!roof.getBoolean(null) && sky.getInt(null) == 15,
+                    "wet portal inherited the old roof or sky light");
         } finally {
             depth.setInt(null, 0);
             bed.setInt(null, 0);

@@ -16,4 +16,6 @@ The offline command assumes Gradle and Minecraft dependencies are already cached
 
 Use `-PcheckPair=strict` to turn the E2 findings marked `OPEN` in test output into failing assertions. For the full strict suite, put the matching Biomes and Mobs jars in the same directory. The [effect register](EFFECT-REGISTER.md) identifies the jars, reproduction steps and remaining visual checks.
 
+The [visual route](VISUAL-CHECKS.md) covers the priority scenes for MB-151 and MB-172.
+
 This preview is under visual review. No release has been published.

@@ -116,5 +116,6 @@ class ParticleCallerTests {
         tick.invoke(null, (Object) null);
         System.out.printf("Tornado counters immediately after feed empties: %d%n", live.invoke(null));
         EffectProbe.check(withinBudget, "near-eye debris exceeds the requested EF0 target");
+        EffectProbe.check((int) live.invoke(null) == 0, "debris counters survived an empty vortex feed");
     }
 }
