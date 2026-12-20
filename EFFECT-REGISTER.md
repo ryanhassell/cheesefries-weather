@@ -6,6 +6,10 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Fast graphics and changing cloud distance · 57 and 58
+
+CloudTransitionTests ran a 260-frame control with an active Soft Volumetric deck, two Fast Graphics requests, an intervening cancellation and a pending replacement held past two seconds. The 26.3 style switch kept its original backend until the replacement reported ready and closed the original once. Across 43 distances sampled at quarter-block crossings, the largest opacity change during 24 → 4 → 24 chunks was .09201 per 50 ms. All 210 strict checks passed at this stage. The backend readiness was scripted, so live mesh holes, uploads and shader draws remain unverified. No graphics changes were made.
+
 ## Canopy water after travel into clear air · 62
 
 In a bounded 26.3 fixture, 160 ticks at camera rain .8 followed by 180 ticks at zero stopped the primary CameraRain display and landing effect immediately. A 128- or 800-block move still took 3,599 wet ticks, .4324 stored water and .146 throughfall to the dry site. Both canopy drip strengths stayed above the audio eligibility threshold for all 180 ticks. This is local rain memory, separate from precipitation frequency.
