@@ -53,7 +53,13 @@ sourceSets.test {
     compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
     runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
 }
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform {
+        // Additional integration gates for the coordinator's follow-up World Generator jar.
+        // The original preview (4e5f54a) predates these fixes.
+        if (!project.hasProperty('checkPair')) excludeTags 'wg-followup'
+    }
+}
 processResources {
     def versions = [version: project.version, core_version: core_version, worldgen_version: worldgen_version]
     inputs.properties versions
@@ -68,13 +74,14 @@ jar {
 tasks.register('verifyMod') {
     group = 'verification'
     dependsOn jar
+    def expectedModVersion = project.version.toString()
     inputs.file(jar.archiveFile)
     doLast {
         new java.util.jar.JarFile(jar.archiveFile.get().asFile).withCloseable { zip ->
             def json = { name -> new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getJarEntry(name)), 'UTF-8') }
             def meta = json('fabric.mod.json')
             assert meta.id == 'cheesefries_weather'
-            assert meta.version == project.version.toString()
+            assert meta.version == expectedModVersion
             requiredMods.each { mod, revision ->
                 def expected = "=${revision}"
                 assert meta.depends[mod.replace('-', '_')] == expected

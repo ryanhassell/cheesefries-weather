@@ -1,25 +1,27 @@
 package org.cheesefries.weather;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.fog.FogData;
 import org.realisticworldgen.client.WeatherVisuals;
 
 /** One client-local weather layer. Section workers only use the stateless rapid functions. */
 public final class WeatherClient implements ClientModInitializer, WeatherVisuals {
-    private double windX, windZ, wet;
+    private double windX, windZ, wet, gale;
 
     @Override public void onInitializeClient() { WeatherVisuals.install(this); }
 
     @Override public int foamBand(int packed, int x, int z) {
-        if ((packed & 0xc0) == 0) return 0;
+        if ((packed & 0xc0) == 0 || (packed & 63) < 30) return 0;
         // Vary the edges of a rapid, never brighten a whole reach because it is fast.
         double breaking = (packed & 63) / 63.0;
         int mix = x * 0x1f123bb5 ^ z * 0x5f356495;
         mix ^= mix >>> 16;
         mix *= 0x7feb352d;
         double crest = (mix >>> 24) / 255.0;
-        return (int) Math.clamp((breaking - .30) * (2.1 + 3.7 * crest), 0, 3);
+        // Leave troughs at the biome colour even at peak intensity.
+        return (int) Math.clamp((breaking - .30) * (8 * crest - 2.2), 0, 3);
     }
 
     @Override public int tint(int rgb, int band) {
@@ -35,23 +37,30 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
     }
 
     private static double unit(double x) { return Double.isFinite(x) ? Math.clamp(x, 0, 1) : 0; }
+    private static double smooth(double x) { return x * x * (3 - 2 * x); }
+
+    private static float shorten(float original, double target, double share) {
+        if (!(target < original) || !Float.isFinite(original)) return original;
+        return (float) (original + (target - original) * share);
+    }
 
     @Override public void mist(FogData fog, double sea, double ground, double cloud, double visibility, double range) {
         // All three sensors can describe one fog bank. Compose optical depth once.
-        double obscured = range > 0 && Double.isFinite(range) ? unit(1 - visibility / range) : 0;
+        if (!Double.isFinite(range) || range <= 0 || !(fog.environmentalEnd > 0)) return;
+        double obscured = visibility >= 0 ? unit(1 - visibility / range) : 0;
         double layer = Math.max(.63 * unit(sea), .48 * unit(ground));
         double weight = Math.max(layer, Math.max(.8 * obscured, unit(cloud)));
-        if (weight <= .001 || !Double.isFinite(range) || range <= 0) return;
-        double density = weight * weight * (3 - 2 * weight);
-        double far = Math.min(range, fog.environmentalEnd);
-        if (!(far > 0)) return;
-        // A continuous horizon rolloff. Short view distances keep their near field clear.
-        double depth = Math.min(far, Math.max(48, far / (1 + density * far / 64)));
-        float end = (float) depth;
-        fog.environmentalEnd = Math.min(fog.environmentalEnd, end);
-        fog.environmentalStart = Math.min(fog.environmentalStart, (float)(depth * (.78 - .54 * density)));
-        fog.skyEnd = Math.min(fog.skyEnd, (float)(range + (depth - range) * .72));
-        fog.cloudEnd = Math.min(fog.cloudEnd, (float)(range + (depth - range) * .55));
+        if (weight <= 0) return;
+        double density = smooth(weight);
+        // Render distance has its own fade. Start from each incoming horizon, which may be
+        // much farther away, so that a trace of mist cannot snap distant terrain or clouds.
+        double far = fog.environmentalEnd;
+        double depth = Math.min(far, Math.max(48, 1 / (1 / far + density / 64)));
+        fog.environmentalEnd = (float) depth;
+        fog.environmentalStart = Math.min(fog.environmentalStart, (float) (depth * (1 - .76 * density)));
+        double pull = Math.max(0, range - depth);
+        fog.skyEnd = shorten(fog.skyEnd, range - .72 * pull, density);
+        fog.cloudEnd = shorten(fog.cloudEnd, range - .55 * pull, density);
         // Keep the local sky's luminance and time of day. A night fog never glows white.
         float l = .213f * fog.color.x + .715f * fog.color.y + .072f * fog.color.z;
         float mix = (float)(density * .24);
@@ -60,18 +69,26 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
     }
 
     @Override public void wind(double x, double z, double rain) {
-        windX = Double.isFinite(x) ? Math.clamp(x, -.075, .075) : 0;
-        windZ = Double.isFinite(z) ? Math.clamp(z, -.075, .075) : 0;
+        // AtmosphereTimeline sends blocks/tick. Compress the *magnitude* smoothly so gusts
+        // still register above 1.5 m/s and oblique winds keep their bearing.
+        double speed = Math.hypot(x, z);
+        if (!Double.isFinite(speed)) speed = x = z = 0;
+        double scale = .075 / (.30 + speed);
+        windX = x * scale;
+        windZ = z * scale;
+        // Only gale shedding uses this ramp (4 to 17 m/s). Seasonal and vanilla drops are separate.
+        gale = smooth(unit((speed - .20) / .65));
         wet = unit(rain);
     }
 
     @Override public double shedding(double rate) {
-        return Math.min(.85, Math.max(0, rate) * .08) * (1 - .50 * wet);
+        if (!(rate > 0) || !Double.isFinite(rate)) return 0;
+        return Math.min(.85, rate * .08) * gale * (1 - .50 * wet);
     }
 
-    @Override public Flight flight(double phase) { return new Leaf(phase); }
+    @Override public Flight flight(double phase) { return new Leaf(Double.isFinite(phase) ? phase % (2 * Math.PI) : 0); }
     @Override public void carry(Particle p, double phase) {
-        if (p instanceof WindLeaf leaf) leaf.cheesefries$release(flight(phase));
+        if (p instanceof FallingLeavesParticle && p instanceof WindLeaf leaf) leaf.cheesefries$release(flight(phase));
     }
 
     private final class Leaf implements Flight {
@@ -81,15 +98,21 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
         private float roll;
         Leaf(double angle) {
             phase = angle;
-            roll = (float) angle;
+            roll = tilt(0, flutter(0));
             response = .115 + .035 * Math.cos(angle * 3);
             frequency = .15 + .035 * Math.sin(angle * 5);
             axisX = Math.cos(angle);
             axisZ = Math.sin(angle);
         }
+        private double flutter(double t) {
+            return Math.sin(t + phase + .6 * Math.sin(.34 * t + phase));
+        }
+        private float tilt(double t, double flutter) {
+            return (float)(phase + .76 * flutter + .21 * Math.sin(.6 * t + phase));
+        }
         @Override public void step() {
             double t = ++ticks * frequency;
-            double flutter = Math.sin(t + phase + .6 * Math.sin(.34 * t + phase));
+            double flutter = flutter(t);
             double gust = 1 + .14 * Math.sin(.42 * t + phase);
             double carry = gust * (1.72 - .34 * wet);
             double sway = (.038 - .013 * wet) * flutter;
@@ -98,7 +121,7 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
             // Tilting edge-on presents less area to the air. Wet leaves settle faster.
             double terminal = .044 + .026 * flutter * flutter + .022 * wet;
             vy += (-terminal - vy) * .16;
-            roll = (float)(phase + .76 * flutter + .21 * Math.sin(.6 * t + phase));
+            roll = tilt(t, flutter);
         }
         public double vx() { return vx; }
         public double vy() { return vy; }
