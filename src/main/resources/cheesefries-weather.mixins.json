@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "org.cheesefries.weather.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "WindLeafMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

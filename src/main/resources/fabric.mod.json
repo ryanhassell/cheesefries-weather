@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "cheesefries_weather",
+  "version": "${version}",
+  "name": "Cheesefries' Weather & Effects",
+  "description": "Local river surface, mist and leaf motion driven by the planet weather simulation.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "org.cheesefries.weather.WeatherClient"
+    ]
+  },
+  "mixins": [
+    "cheesefries-weather.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.160.5+26.3",
+    "cheesefries_core": "=${core_version}",
+    "cheesefries_worldgen": "=${worldgen_version}"
+  }
+}
