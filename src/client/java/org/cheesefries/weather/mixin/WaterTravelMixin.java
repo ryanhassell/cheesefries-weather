@@ -1,6 +1,7 @@
 package org.cheesefries.weather.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.SkyTravel;
 import org.cheesefries.weather.WaterTransition;
 import org.realisticworldgen.client.Air;
@@ -14,16 +15,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(targets = "org.realisticworldgen.client.WaterLight")
 abstract class WaterTravelMixin {
+    @Shadow @Final private static int AROUND;
+    @Shadow @Final private static int BED_GATE;
     @Shadow private static int depthGate;
     @Shadow private static int bedGate;
     @Shadow private static double turbidity;
     @Shadow private static float tintShare;
     @Shadow @Final private static float[] tint;
     @Unique private static final WaterTransition cheesefries$water = new WaterTransition();
+    @Unique private static long cheesefries$nextBed = Long.MIN_VALUE;
 
     @Inject(method = "forget", at = @At("HEAD"))
     private static void cheesefries$clearWater(CallbackInfo ci) {
         cheesefries$water.clear();
+        cheesefries$nextBed = Long.MIN_VALUE;
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
@@ -45,12 +50,22 @@ abstract class WaterTravelMixin {
         // Reuse both regular surveys without discarding the current grotto packet.
         if (((SkyTravel.Arrival) (Object) state).cheesefries$waterArrival()) {
             depthGate = bedGate = 0;
+        } else if (bedGate > 1 && state.time >= cheesefries$nextBed && cheesefries$water.leftBed(state, AROUND)
+                && LeafSurface.loaded(state.level, state.x - AROUND, state.z - AROUND)
+                && LeafSurface.loaded(state.level, state.x + AROUND, state.z - AROUND)
+                && LeafSurface.loaded(state.level, state.x - AROUND, state.z + AROUND)
+                && LeafSurface.loaded(state.level, state.x + AROUND, state.z + AROUND)) {
+            // Advance only the ordinary bed survey. Preserve depth timing and optical easing.
+            bedGate = 0;
+            // Repeated position corrections must not scan nine columns every tick.
+            cheesefries$nextBed = state.time + BED_GATE / 2;
         }
     }
 
     @Inject(method = "tick", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lorg/realisticworldgen/client/WaterLight;survey(Lorg/realisticworldgen/client/Air$State;)V"))
     private static void cheesefries$waterSurvey(Air.State state, CallbackInfo ci) {
+        cheesefries$water.surveyedBed(state);
         // Resume WG's easing at the new sediment values on the arrival tick.
         if (((SkyTravel.Arrival) (Object) state).cheesefries$waterArrival()) {
             AirSkyAccess.cheesefries$setMurk(turbidity);

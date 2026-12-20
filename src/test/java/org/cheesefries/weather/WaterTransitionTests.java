@@ -82,6 +82,36 @@ class WaterTransitionTests {
         }
     }
 
+    @Test void disjointBedWaitsForARealSurveyAndKeepsTheLongTravelPolicy() {
+        for (int sign : new int[]{-1, 1}) {
+            water.clear();
+            state.x = sign * .25;
+            state.z = 0;
+            sample(true, SILT, 0);
+            assertFalse(water.leftBed(state, 4));
+            water.surveyedBed(state);
+            state.x += sign * 9;
+            assertFalse(water.leftBed(state, 4), "same tick");
+            state.time++;
+            state.x -= sign;
+            assertFalse(water.leftBed(state, 4), "shared edge column");
+            state.x += sign;
+            assertTrue(water.leftBed(state, 4));
+            sample(true, SILT, .7);
+            state.time++;
+            assertTrue(water.leftBed(state, 4), "waiting for loaded columns");
+            water.surveyedBed(state);
+            assertFalse(water.leftBed(state, 4));
+            state.z = 16;
+            assertTrue(water.leftBed(state, 4));
+            state.z = 128;
+            assertFalse(water.leftBed(state, 4), "defer to covered teleport");
+            state.z = 16;
+            state.underwater = false;
+            assertFalse(water.leftBed(state, 4));
+        }
+    }
+
     @Test void freshWaterAndSubmergedTeleportDoNotBorrowAnOldColor() {
         sample(true, TANNIN, .7);
         sample(true, FLOUR, 0);

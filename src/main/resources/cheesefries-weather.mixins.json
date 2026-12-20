@@ -5,6 +5,7 @@
   "client": [
     "AfterRainTravelMixin",
     "AirSkyAccess",
+    "AshBedMixin",
     "AtmosphereSkyAccess",
     "CrownChunkMixin",
     "LeafDriftAccess",
@@ -12,6 +13,7 @@
     "RiverLeafMixin",
     "ShelterTravelMixin",
     "SkyTravelMixin",
+    "SteamParticleMixin",
     "StormFogMixin",
     "StormTransitionMixin",
     "UnderwaterFogMixin",

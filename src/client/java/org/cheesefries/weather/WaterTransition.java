@@ -8,9 +8,26 @@ public final class WaterTransition {
     private boolean wet, holding;
     private long lastWet;
     private double x, y, z, murk, cast;
+    private double bedX = Double.NaN, bedZ;
 
     public void clear() {
         wet = holding = false;
+        bedX = Double.NaN;
+    }
+
+    public void surveyedBed(Air.State state) {
+        bedX = state.x;
+        bedZ = state.z;
+    }
+
+    /** A short swim or position correction can replace all nine bed columns
+     *  before their timer expires. Long moves and wrapped seams stay with SkyTravel. */
+    public boolean leftBed(Air.State state, int radius) {
+        if (!wet || !state.underwater || state.time <= lastWet) return false;
+        double dx = state.x - bedX, dz = state.z - bedZ;
+        if (!(dx * dx + dz * dz <= 64 * 64)) return false;
+        return Math.abs(Math.floor(state.x) - Math.floor(bedX)) > 2 * radius
+                || Math.abs(Math.floor(state.z) - Math.floor(bedZ)) > 2 * radius;
     }
 
     // Called after WaterLight surveys, before AirSky eases the two optical strengths or clears them in air.

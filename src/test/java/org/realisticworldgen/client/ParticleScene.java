@@ -145,11 +145,13 @@ final class ParticleScene implements AutoCloseable {
         var replacements = new HashMap<String, String>();
         replacements.put(node.name, node.name + "InScene");
         if (type == LeafSurface.class) replacements.put(node.name, HERE + "LeafSurface");
-        if (type == RiverLeafParticle.class) {
-            // Plain JUnit doesn't weave Mixins. Put the actual handlers on the copy
-            // so tests can call it with the paired particle's flight, position and count.
+        String hooks = type == RiverLeafParticle.class ? "RiverLeafMixin"
+                : type == AshParticle.class ? "AshBedMixin"
+                : type == SpringSteamParticle.class || type == SulfurSteamParticle.class ? "SteamParticleMixin" : null;
+        if (hooks != null) {
+            // Plain JUnit doesn't weave Mixins. Put the actual handlers on the copy.
             var mixin = new ClassNode();
-            try (var bytes = type.getResourceAsStream("/org/cheesefries/weather/mixin/RiverLeafMixin.class")) {
+            try (var bytes = type.getResourceAsStream("/org/cheesefries/weather/mixin/" + hooks + ".class")) {
                 new ClassReader(bytes).accept(mixin, ClassReader.SKIP_DEBUG);
             }
             mixin.methods.stream().filter(m -> m.name.startsWith("cheesefries$")).forEach(node.methods::add);
@@ -192,7 +194,7 @@ final class ParticleScene implements AutoCloseable {
                         .replace("Lnet/minecraft/core/particles/ParticleOptions;", "Ljava/lang/String;");
             }
         }
-        if (type == RiverLeafParticle.class || node.name.endsWith("/WindLeafMixin") || node.name.endsWith("/WindSurveyMixin"))
+        if (hooks != null || node.name.endsWith("/WindLeafMixin") || node.name.endsWith("/WindSurveyMixin"))
             replacements.put(Type.getInternalName(LeafSurface.class), Type.getInternalName(copy(LeafSurface.class)));
         if (node.name.endsWith("/CrownChunkMixin") || node.name.endsWith("/WindSurveyMixin")) {
             node.access &= ~Opcodes.ACC_ABSTRACT;
