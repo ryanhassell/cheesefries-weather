@@ -108,6 +108,40 @@ class RiverLeafLandingTests {
         }
     }
 
+    @Test void leavingTheCurrentPreservesDeliveredMotionAndSpinThenReturnsToWind() {
+        var random = new Random(243);
+        for (double wind : new double[]{0, .05, -.05}) {
+            weather.wind(wind, 0, 0);
+            for (int phase = 0; phase < 32; phase++) {
+                double angle = phase * Math.PI / 16;
+                var drift = LeafDrift.State.floating(0, 0, random);
+                var water = new LeafDrift.Sample(.875, .15, -.1);
+                for (int i = 0; i < 40; i++) LeafDrift.step(drift, .855, water, random);
+                LeafDrift.step(drift, .855, LeafDrift.Sample.DRY, random);
+                assertEquals(LeafDrift.Mode.FALL, drift.mode);
+                float spin = 7.25f;
+                var flight = WeatherClient.leaveCurrent(weather.flight(angle), drift.vx, drift.vz, spin);
+                var blocked = WeatherClient.leaveCurrent(weather.flight(angle), 0, drift.vz, spin);
+                var fresh = weather.flight(angle);
+                double dx = drift.vx, dz = drift.vz;
+                assertEquals(spin, RiverLeafParticle.advanceFlight(flight, drift));
+                assertTrue(Math.abs(flight.roll() - spin) < .2);
+                assertTrue(Math.hypot(dx - drift.vx, dz - drift.vz) < .04);
+                blocked.step();
+                fresh.step();
+                assertEquals(fresh.vx(), blocked.vx(), 1e-9, "blocked axis");
+                assertEquals(drift.vz, blocked.vz(), 1e-9, "parallel drift");
+                assertEquals(fresh.vy(), drift.vy, 1e-9);
+                for (int i = 0; i < 150; i++) {
+                    flight.step();
+                    fresh.step();
+                }
+                assertEquals(fresh.vx(), flight.vx(), 1e-6);
+                assertEquals(fresh.vz(), flight.vz(), 1e-6);
+            }
+        }
+    }
+
     @Test void aWallCannotHandBlockedWindToAnOutgoingCurrent() throws Exception {
         var delivered = constructor.getDeclaringClass().getDeclaredMethod("cheesefries$delivered",
                 Object.class, double.class, RandomGenerator.class);

@@ -1,13 +1,40 @@
 package org.cheesefries.weather;
 
 import net.minecraft.client.renderer.WeatherEffectRenderer.ColumnInstance;
+import net.minecraft.client.renderer.state.level.WeatherRenderState;
 import net.minecraft.world.phys.Vec3;
+import org.realisticworldgen.client.RainColumnWind;
 
+import java.lang.ref.WeakReference;
 import java.util.List;
+import java.util.WeakHashMap;
 
-/** Camera-relative limits of the square precipitation grid in 26.3. */
+/** Camera-relative limits of the square precipitation grid. */
 public final class PrecipitationEdge {
     private float widthX, widthZ;
+
+    // WG consumes its own wind once at prepare. Match its extraction, even if a
+    // newer sample arrives meanwhile. Skipped frames must not keep a world alive.
+    private record Frame(WeakReference<Object> level, RainColumnWind.Offset slope) {}
+    private final WeakHashMap<WeatherRenderState, Frame> frames = new WeakHashMap<>();
+    private RainColumnWind.Offset slope;
+    private List<ColumnInstance> rain;
+
+    public synchronized void capture(WeatherRenderState state, Object level, double windX, double windZ) {
+        if (windX == 0 && windZ == 0) {
+            frames.remove(state);
+            return;
+        }
+        // At radius <= 10 even the full 20-block column at 60 degrees is
+        // below WG's 40-block cap, so one block gives the slope of every quad.
+        frames.put(state, new Frame(new WeakReference<>(level), RainColumnWind.top(windX, windZ, 1, 0, true)));
+    }
+
+    public synchronized void begin(WeatherRenderState state, Object level) {
+        Frame frame = frames.remove(state);
+        slope = frame != null && frame.level.refersTo(level) ? frame.slope : null;
+        rain = slope == null ? null : state.rainColumns;
+    }
 
     public float widthX() { return widthX; }
     public float widthZ() { return widthZ; }
@@ -27,12 +54,25 @@ public final class PrecipitationEdge {
 
     /** Prepare the unit width tangent and opacity once per column, before the renderer writes its vertices. */
     public float prepare(float original, ColumnInstance column, Vec3 camera, int radius) {
+        return prepare(original, column, camera, radius, null);
+    }
+
+    public float prepare(float original, ColumnInstance column, Vec3 camera, int radius, List<ColumnInstance> columns) {
         double x = column.x() + .5 - camera.x;
         double z = column.z() + .5 - camera.z;
         double length = Math.sqrt(x * x + z * z);
         widthX = length > 0 ? (float) (-z / length) : 0;
         widthZ = length > 0 ? (float) (x / length) : 0;
-        return alpha(original, Math.abs(x), Math.abs(z), radius);
+        float opacity = alpha(original, Math.abs(x), Math.abs(z), radius);
+        if (slope == null || columns != rain || opacity == 0) return opacity;
+        // The original fade protects the grid centre at the foot of the
+        // column. A tilted quad can also pass through the eye several rows
+        // away. Fade its one-block width there without rotating the quad.
+        double y = Math.clamp(camera.y, column.bottomY(), column.topY());
+        double height = y - column.bottomY();
+        double distance = Math.max(Math.abs(camera.y - y),
+                Math.max(Math.abs(x + height * slope.x()), Math.abs(z + height * slope.z())));
+        return distance >= 1 ? opacity : Math.min(opacity, original * smooth((distance - .5) * 2));
     }
 
     private static float alpha(float original, double x, double z, int radius) {

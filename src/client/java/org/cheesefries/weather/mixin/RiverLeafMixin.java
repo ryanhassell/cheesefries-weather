@@ -8,9 +8,11 @@ import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import org.cheesefries.weather.LeafSurface;
+import org.cheesefries.weather.WeatherClient;
 import org.realisticworldgen.client.WeatherVisuals;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,9 +23,27 @@ import java.util.random.RandomGenerator;
 @Mixin(targets = "org.realisticworldgen.client.RiverLeafParticle")
 abstract class RiverLeafMixin extends SingleQuadParticle {
     @Shadow private WeatherVisuals.Flight flight;
+    @Unique private double cheesefries$flowX, cheesefries$flowZ;
 
     protected RiverLeafMixin(ClientLevel level, double x, double y, double z, TextureAtlasSprite sprite) {
         super(level, x, y, z, sprite);
+    }
+
+    // Read the completed float move before WG copies x/z into xo/zo. A bank
+    // can have clipped either axis even when the requested current was strong.
+    @Inject(method = "tick()V", at = @At("HEAD"))
+    private void cheesefries$rememberCurrent(CallbackInfo ci) {
+        if (flight == null && age > 0) {
+            cheesefries$flowX = x - xo;
+            cheesefries$flowZ = z - zo;
+        }
+    }
+
+    @ModifyExpressionValue(method = "tick()V", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/WeatherVisuals;flight(D)Lorg/realisticworldgen/client/WeatherVisuals$Flight;"))
+    private WeatherVisuals.Flight cheesefries$leaveCurrent(WeatherVisuals.Flight next) {
+        // WG has already incremented age. New airborne releases have no water history.
+        return age > 1 ? WeatherClient.leaveCurrent(next, cheesefries$flowX, cheesefries$flowZ, roll) : next;
     }
 
     // LeafDrift keeps the last airborne velocity on water entry. A wall can have

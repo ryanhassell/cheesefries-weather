@@ -10,6 +10,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.realisticworldgen.client.RainColumnWind;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,72 @@ class PrecipitationEdgeTests {
 
     private static ColumnInstance column(int x, int z) {
         return new ColumnInstance(x, z, 70, 90, 0, 0, 0);
+    }
+
+    @Test void aTiltedSheetCrossingTheEyeFadesAtEveryWeatherRadius() {
+        var state = new WeatherRenderState();
+        var level = new Object();
+        // Same paused frame, including negative coordinates and a diagonal wind.
+        // Use WG's final top vertices as the oracle, independent of the grid fade.
+        for (int r : new int[]{3, 3, 10, 5, 4, 6, 7, 9, 8, 3}) {
+            for (double z : new double[]{0, -1}) {
+                var c = new ColumnInstance(-14, (int) z, 63, 64 + r, 0, 0, 0);
+                var wind = RainColumnWind.top(.75, z * .375, c.topY(), c.bottomY(), true);
+                double fraction = 1.62 / (c.topY() - c.bottomY());
+                var eye = new Vec3(c.x() + .5 + wind.x() * fraction, 64.62, c.z() + .5 + wind.z() * fraction);
+                edge.capture(state, level, .75, z * .375);
+                edge.begin(state, level);
+                for (double dx : new double[]{-.001, .001, 0}) {
+                    assertEquals(0, edge.prepare(.8f, c, eye.add(dx, 0, 0), r, state.rainColumns));
+                }
+                float x = edge.widthX(), w = edge.widthZ();
+                assertEquals(.8f, edge.prepare(.8f, c, eye, r, state.snowColumns));
+                assertEquals(x, edge.widthX());
+                assertEquals(w, edge.widthZ());
+            }
+        }
+    }
+
+    @Test void windBelongsToOneExtractionInOneLevelEvenOnResume() {
+        var a = new WeatherRenderState();
+        var b = new WeatherRenderState();
+        Object level = new Object();
+        var c = column(2, 0);
+        var eye = new Vec3(.5, 72, .5);
+        edge.capture(a, level, .61, 0);
+        edge.capture(b, level, -.61, 0);
+        edge.begin(b, level);
+        assertEquals(1, edge.prepare(1, c, eye, 10, b.rainColumns));
+        edge.begin(a, level);
+        assertEquals(0, edge.prepare(1, c, eye, 10, a.rainColumns));
+        edge.begin(a, level);
+        assertEquals(1, edge.prepare(1, c, eye, 10, a.rainColumns));
+        edge.capture(a, level, .61, 0);
+        edge.begin(a, new Object());
+        assertEquals(1, edge.prepare(1, c, eye, 10, a.rainColumns));
+        edge.capture(a, level, .61, 0);
+        edge.capture(a, level, 0, 0);
+        edge.begin(a, level);
+        assertEquals(1, edge.prepare(1, c, eye, 10, a.rainColumns));
+    }
+
+    @Test void falloffIsContinuousAndStopsOutsideTheTiltedColumn() {
+        var state = new WeatherRenderState();
+        var level = new Object();
+        var c = column(2, 0);
+        edge.capture(state, level, .61, 0);
+        edge.begin(state, level);
+        float previous = 0;
+        for (int i = 0; i <= 100; i++) {
+            var eye = new Vec3(.5, 72, .5 + i * .01);
+            float alpha = edge.prepare(.8f, c, eye, 10, state.rainColumns);
+            assertTrue(alpha >= previous && alpha - previous < .025f);
+            if (i == 75) assertEquals(.4f, alpha);
+            previous = alpha;
+        }
+        assertEquals(.8f, previous);
+        var clipped = new ColumnInstance(2, 0, 70, 72, 0, 0, 0);
+        assertEquals(.8f, edge.prepare(.8f, clipped, new Vec3(.5, 73, .5), 10, state.rainColumns));
     }
 
     @Test void rendererPreparesEachColumnBeforeReadingBothWidths() throws Exception {

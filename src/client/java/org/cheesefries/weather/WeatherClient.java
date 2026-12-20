@@ -149,11 +149,23 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
         if (p instanceof FallingLeavesParticle && p instanceof WindLeaf leaf) leaf.cheesefries$release(flight(phase));
     }
 
+    /** A river leaf passing over a drop starts with its last delivered drift.
+     *  Keep the flutter phase independent of the spin accumulated on the water. */
+    public static Flight leaveCurrent(Flight flight, double dx, double dz, float roll) {
+        if (flight instanceof Leaf leaf) {
+            leaf.vx = dx;
+            leaf.vz = dz;
+            leaf.rollOffset = roll - leaf.roll;
+            leaf.roll = roll;
+        }
+        return flight;
+    }
+
     private final class Leaf implements Flight {
         private final double phase, response, frequency, axisX, axisZ;
         private double vx, vy = -.012, vz;
         private int ticks;
-        private float roll;
+        private float roll, rollOffset;
         Leaf(double angle) {
             phase = angle;
             roll = tilt(0, flutter(0));
@@ -179,7 +191,7 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
             // Tilting edge-on presents less area to the air. Wet leaves settle faster.
             double terminal = .044 + .026 * flutter * flutter + .022 * wet;
             vy += (-terminal - vy) * .16;
-            roll = tilt(t, flutter);
+            roll = tilt(t, flutter) + rollOffset;
         }
         public double vx() { return vx; }
         public double vy() { return vy; }
