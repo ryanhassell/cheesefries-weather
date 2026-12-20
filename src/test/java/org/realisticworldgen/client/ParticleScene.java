@@ -6,6 +6,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
@@ -92,6 +93,13 @@ final class ParticleScene implements AutoCloseable {
     boolean isInitialized() { return initialized; }
     Vector3fc forwardVector() { return forward; }
     Vec3 camera = Vec3.ZERO;
+    List<VoxelShape> walls = List.of();
+    static void move(SingleQuadParticle leaf, double dx, double dy, double dz) {
+        var scene = getInstance();
+        var box = leaf.getBoundingBox();
+        leaf.move(Shapes.collide(Direction.Axis.X, box, scene.walls, dx), dy,
+                Shapes.collide(Direction.Axis.Z, box, scene.walls, dz));
+    }
     Vec3 position() { return camera; }
     double getX() { return 0; }
     double getEyeY() { return 0; }
@@ -128,18 +136,23 @@ final class ParticleScene implements AutoCloseable {
         replacements.put(node.name, node.name + "InScene");
         if (type == LeafSurface.class) replacements.put(node.name, HERE + "LeafSurface");
         if (type == RiverLeafParticle.class) {
-            // Plain JUnit doesn't weave Mixins. Put the actual tail handler on the copy
+            // Plain JUnit doesn't weave Mixins. Put the actual handlers on the copy
             // so tests can call it with the paired particle's flight, position and count.
             var mixin = new ClassNode();
             try (var bytes = type.getResourceAsStream("/org/cheesefries/weather/mixin/RiverLeafMixin.class")) {
                 new ClassReader(bytes).accept(mixin, ClassReader.SKIP_DEBUG);
             }
-            node.methods.add(mixin.methods.stream().filter(m -> m.name.equals("cheesefries$snowBank"))
-                    .findFirst().orElseThrow());
+            mixin.methods.stream().filter(m -> m.name.startsWith("cheesefries$")).forEach(node.methods::add);
             replacements.put(mixin.name, replacements.get(node.name));
         }
         // Replace null ClientLevel receiver calls with equivalent static fixture queries.
         for (var method : node.methods) for (var insn : method.instructions.toArray()) {
+            if (type == RiverLeafParticle.class && insn instanceof MethodInsnNode call
+                    && call.owner.equals(node.name) && call.name.equals("move")) {
+                call.setOpcode(Opcodes.INVOKESTATIC);
+                call.owner = HERE;
+                call.desc = "(Lnet/minecraft/client/particle/SingleQuadParticle;DDD)V";
+            }
             // The render-only facing lambda takes a real Camera. Tick tests use a scene
             // camera and never need the billboard rotation.
             if (type == RiverLeafParticle.class && method.name.equals("<clinit>")

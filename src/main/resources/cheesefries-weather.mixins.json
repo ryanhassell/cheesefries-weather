@@ -5,6 +5,7 @@
   "client": [
     "AirSkyAccess",
     "AtmosphereSkyAccess",
+    "LeafDriftAccess",
     "RiverLeafMixin",
     "ShelterTravelMixin",
     "SkyTravelMixin",

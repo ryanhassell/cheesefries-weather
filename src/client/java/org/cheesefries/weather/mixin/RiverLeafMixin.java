@@ -1,5 +1,6 @@
 package org.cheesefries.weather.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -9,8 +10,11 @@ import org.realisticworldgen.client.WeatherVisuals;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.random.RandomGenerator;
 
 @Mixin(targets = "org.realisticworldgen.client.RiverLeafParticle")
 abstract class RiverLeafMixin extends SingleQuadParticle {
@@ -18,6 +22,19 @@ abstract class RiverLeafMixin extends SingleQuadParticle {
 
     protected RiverLeafMixin(ClientLevel level, double x, double y, double z, TextureAtlasSprite sprite) {
         super(level, x, y, z, sprite);
+    }
+
+    // LeafDrift keeps the last airborne velocity on water entry. A wall can have
+    // stopped the leaf even though its wind model kept requesting forward motion.
+    @WrapWithCondition(method = "tick()V", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/LeafDrift;afterMove(Lorg/realisticworldgen/client/LeafDrift$State;DLjava/util/random/RandomGenerator;)V"))
+    private boolean cheesefries$delivered(@Coerce Object state, double distance, RandomGenerator random) {
+        if (flight != null) {
+            var motion = (LeafDriftAccess) state;
+            if (Math.abs(x - xo - flight.vx()) > 1e-7) motion.cheesefries$setX(x - xo);
+            if (Math.abs(z - zo - flight.vz()) > 1e-7) motion.cheesefries$setZ(z - zo);
+        }
+        return true;
     }
 
     @Inject(method = "tick()V", at = @At("TAIL"))

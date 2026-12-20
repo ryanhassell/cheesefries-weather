@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Wind collisions just before water entry · 53
+
+In a 26.3 RiverLeafParticle fixture a wall stopped a falling leaf at the water's edge. Its horizontal position stopped changing, but LeafDrift inherited the requested wind velocity on the next tick. In the first example this was .0818 blocks per tick into the wall. Even with a .15-block-per-tick current flowing away from the wall, all 32 tested phases snagged on entry. WG holds a snag for at least 60 ticks.
+
+The addon now copies the actual horizontal displacement to the drift state only on clipped axes during an attached flight. The MixinExtras condition always permits WG's afterMove to run. The velocity update has no terrain reads. WG still owns the current, snag test and sink. Across 128 complete trajectories the outgoing-current snags dropped from 32 to zero, both open controls had zero and 26 incoming-current leaves caught. Six glancing hits travelled far enough along the wall to remain free. All matched a separate LeafDrift float step and contact decision.
+
+RiverLeafLandingTests uses Minecraft collision shapes and a supplied river column. Fabric Knot with MixinExtras 0.5.5 also transformed the actual handler and state accessors. Direct calls on transformed particles covered 256 combinations of four wall directions, both flow directions and 32 angles, preserving motion parallel to the wall. All 208 strict tests passed. No live client or terrain was used.
+
 ## Low deck departure after a long move · 57
 
 On fbfd484 a covered same-level jump from beneath a dense deck into clear air restored the terrain horizon to 1,024 blocks immediately. The cloud shader still received the previous underside weight. At a 256-block test distance the first haze was .65625 at default density and .71875 at 200%. It differed from the clear destination for 43 and 56 ticks respectively.
