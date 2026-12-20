@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Low cloud haze during entry and exit · 57
+
+The active route is AtmosphereSkyMapping.Smoother → AtmosphereSky.underDeckHaze → CloudStyleRouter.frameValues → CloudFrameValues.inverseVisibility → cloud_frame.glsl cloud_haze. The mesh and march shaders both use it. A .02 weight step near full cover took the visibility length from 232 to 160 blocks at darkness .70 and normal fog density. At 200% density and darkness .50 the last step went from 489.6 to 160. Cloud haze changed by 5 and 13 of 32 shader steps respectively.
+
+The addon limits the length ratio from a single weight step to 1.18. At fixed lighting, distance and whiteout, this limits the exponential haze change to two steps. No render-time state or extra world reads are required. In Knot, the transformed smoother and real frame values fed a CPU evaluation of the shader at eye Y84, cloud Y104 and distances 64–384. The maximum was two steps for both entry and exit. The .70 case at 100% settled in 53 ticks instead of 50. The .50 case at 200% took 39 instead of 30. The settled values matched. CloudHazeTests also checks all 41 slider settings for timely convergence and clearing. All 201 strict checks passed.
+
+CloudFog.apply is a separate CPU helper with no active cloud style caller in the checked WG sources. Its 239 → 42 red-channel jump when changing from 24 to 4 chunks does not establish a rendered flash. The earlier RGB figures for storm handovers also describe this helper. The experimental change to the cloud fog distance was discarded. Changes in actual mesh coverage, moving light and simultaneous packet changes still need visual verification.
+
 ## Underwater travel within one level · 51
 
 With the camera submerged on both sides of a 128-block move, the paired WaterLight could reuse the old lighting and bed for up to 3 and 19 ticks. Even after supplying clear water, a fully muddy departure still reduced the next 79 ticks of visibility. The first clear tick reached only 11.075 of 96 blocks. In reverse it reached 94.925 instead of 10.
