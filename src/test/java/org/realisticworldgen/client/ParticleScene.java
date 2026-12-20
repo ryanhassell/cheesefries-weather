@@ -12,6 +12,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.objectweb.asm.ClassReader;
@@ -44,11 +46,18 @@ final class ParticleScene implements AutoCloseable {
     private static final String LEVEL = Type.getInternalName(ClientLevel.class);
     private static final Map<Class<?>, Class<?>> COPIES = new HashMap<>();
 
-    record Cell(boolean isAir, boolean isSolid, MapColor color, float height) {
+    record Cell(boolean isAir, boolean isSolid, MapColor color, float height, int snowLayers) {
+        Cell(boolean air, boolean solid, MapColor color, float height) { this(air, solid, color, height, 0); }
         Cell getFluidState() { return this; }
         boolean isEmpty() { return height == 0; }
         boolean is(TagKey<?> water) { return !isEmpty(); }
-        boolean is(Object fluid) { return "WATER".equals(fluid) && isSource(); }
+        boolean is(Object kind) {
+            return "WATER".equals(kind) && isSource() || "SNOW".equals(kind) && snowLayers > 0
+                    || "POWDER_SNOW".equals(kind) && snowLayers == -1;
+        }
+        VoxelShape getShape(BlockGetter level, BlockPos pos) {
+            return Shapes.box(0, 0, 0, 1, snowLayers / 8., 1);
+        }
         boolean isSource() { return height >= .875f; }
         float getHeight(BlockGetter level, BlockPos pos) { return height; }
         Vec3 getFlow(BlockGetter level, BlockPos pos) { return getInstance().flow; }
@@ -116,6 +125,8 @@ final class ParticleScene implements AutoCloseable {
             // Record the actual particle ID sent to the world without class-initializing registries.
             if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC
                     && (field.owner.equals("net/minecraft/world/level/material/Fluids")
+                    || field.owner.equals("net/minecraft/world/level/block/Blocks")
+                    && (field.name.equals("SNOW") || field.name.equals("POWDER_SNOW"))
                     || field.desc.equals("Lnet/minecraft/core/particles/SimpleParticleType;")))
                 method.instructions.set(field, new LdcInsnNode(field.name));
             if (insn instanceof MethodInsnNode call && call.owner.equals(LEVEL)

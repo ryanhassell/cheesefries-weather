@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Snow, walls and flowing water · 53
+
+The 26.3 SnowLayerBlock renders one layer above its collision shape. Powder snow supplies no collision for a falling particle. All 288 addon leaves were still flying below the visible surface on first contact across seeds 243, 847, 12345 and −431, eight snow depths and powder snow. WindLeafMixin now reads the block once and checks its snow shape or fluid height. Zero of the 288 kept flying after contact. Only leaves carrying a Weather flight use this path.
+
+All 185 isolated strict checks passed. Paired falling leaves still stopped at 512 wall contacts. At eight flowing depths below Y zero, 20 size queries per tick matched the no-query control, with one block lookup per leaf tick. These headless fixtures supply cell shapes and fluid heights. They do not render sprites or pause a game. RiverLeafParticle, ordinary drops and Mobs are unchanged.
+
 ## Local storm fog after underground travel · 50 and 52
 
 Even with the atmosphere clear, a strength-one sandstorm or blizzard at 22 m/s shortened visibility for another 70 ticks after the paired event handler received an underground reading. The first sheltered ticks still limited the environmental end to 10.430 and 15.468 blocks respectively. Air.State normally refreshes sky access every 20 ticks, so its shelter reading can also belong to the departure point.
