@@ -1,6 +1,11 @@
 package org.cheesefries.weather.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.SkyTravel;
 import org.objectweb.asm.Opcodes;
 import org.realisticworldgen.client.Air;
@@ -10,12 +15,45 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.Slice;
 
 @Mixin(targets = "org.realisticworldgen.client.AfterRain")
 abstract class AfterRainTravelMixin {
     @Shadow private double landing;
     @Unique private final SkyTravel cheesefries$canopy = new SkyTravel();
+
+    @Shadow static double landingRain(Air.State state) { throw new AssertionError(); }
+
+    // The wet timer runs before landing is assigned, even underwater. A storm
+    // clamped to a missing packet edge must not start another 3 minutes of drips.
+    @Redirect(method = "want", at = @At(value = "FIELD", ordinal = 0,
+            target = "Lorg/realisticworldgen/client/Air$State;rain:F"))
+    private float cheesefries$wetRain(Air.State state) {
+        return (float) landingRain(state);
+    }
+
+    // ClientLevel.hasChunkAt also accepts empty client chunks. Ignore those
+    // probes when estimating cover, and check cached spots between surveys.
+    @Redirect(method = "survey", at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/client/multiplayer/ClientLevel;hasChunkAt(Lnet/minecraft/core/BlockPos;)Z"))
+    private boolean cheesefries$loadedSite(ClientLevel level, BlockPos pos) {
+        return LeafSurface.loaded(level, pos.getX(), pos.getZ());
+    }
+
+    @Redirect(method = "weight", at = @At(value = "INVOKE",
+            target = "Lorg/realisticworldgen/client/Air$State;distance(DDD)D"))
+    private double cheesefries$spotDistance(Air.State state, double x, double y, double z) {
+        return LeafSurface.loaded(state.level, x, z) ? state.distance(x, y, z) : Double.POSITIVE_INFINITY;
+    }
+
+    // The voice runs before the particle budget and never asks for a spot's weight.
+    @WrapOperation(method = "voice", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/Air;speakWeather(Lorg/realisticworldgen/client/Air$State;Ljava/lang/String;DDDFF)Z"))
+    private boolean cheesefries$drip(Air.State state, String sound, double x, double y, double z,
+            float volume, float pitch, Operation<Boolean> play) {
+        return LeafSurface.loaded(state.level, x, z) && play.call(state, sound, x, y, z, volume, pitch);
+    }
 
     // WG has already gated landing rain for this tick, including hazard overrides.
     // Gate incoming water and the final survey check. Leave drainage and dawn mist alone.

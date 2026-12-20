@@ -1,0 +1,106 @@
+package org.realisticworldgen.client;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import org.cheesefries.weather.LeafSurface;
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.ClassRemapper;
+import org.objectweb.asm.commons.SimpleRemapper;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.realisticworldgen.planet.PlanetConfig.Topology;
+import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
+
+import java.lang.invoke.MethodHandles;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.realisticworldgen.planet.atmosphere.SkyTravelTests.window;
+
+class AfterRainEdgeTests {
+    // Run the handlers with WG's actual display gate and the same client cache as WindSurveyTests.
+    private static Object handlers() throws Exception {
+        var node = new ClassNode();
+        try (var in = AfterRainEdgeTests.class.getResourceAsStream(
+                "/org/cheesefries/weather/mixin/AfterRainTravelMixin.class")) {
+            new ClassReader(in).accept(node, ClassReader.SKIP_DEBUG);
+        }
+        node.access &= ~Opcodes.ACC_ABSTRACT;
+        for (var method : node.methods) for (var insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && call.name.equals("landingRain"))
+                call.owner = Type.getInternalName(AfterRain.class);
+        }
+        var writer = new ClassWriter(0);
+        node.accept(new ClassRemapper(writer, new SimpleRemapper(Opcodes.ASM9, Map.of(
+                node.name, Type.getInternalName(AfterRainEdgeTests.class) + "Hooks",
+                Type.getInternalName(LeafSurface.class), Type.getInternalName(ParticleScene.copy(LeafSurface.class))))));
+        var type = MethodHandles.lookup().defineHiddenClass(writer.toByteArray(), true).lookupClass();
+        return type.getDeclaredConstructor().newInstance();
+    }
+
+    @Test void aClampedStormCannotStartOrProlongDripsAcrossThePacketEdge() throws Exception {
+        var h = handlers();
+        var wet = h.getClass().getDeclaredMethod("cheesefries$wetRain", Air.State.class);
+        wet.setAccessible(true);
+        var state = new Air.State();
+        var west = window(Topology.BOUNDED, 0, 4);
+        var v = AtmosphereNow.Player.CALM.toVector();
+        v[0] = .8f;
+        var p = AtmosphereNow.Player.of(v);
+        var gate = AtmosphereView.class.getDeclaredField("CAMERA_RAIN");
+        gate.setAccessible(true);
+        var latch = (CameraRain) gate.get(null);
+        try {
+            for (int tick = 1; tick <= 3; tick++) {
+                state.x = tick == 2 ? .125 : -.125;
+                var now = new AtmosphereNow(true, 42, 1, tick, tick, 1, 1, 1, false,
+                        west, west, .5, 0, p, p, List.of(), List.of());
+                AtmosphereView.publishForTest(now);
+                latch.update(now, state.level, state.player, state.x, 65, 0, CameraRain.covered(now, state.x, 0));
+                AtmosphereFacade.apply(state, now);
+                assertTrue(state.rain > .4f);
+                assertEquals(tick != 2, (float) wet.invoke(h, state) > .4f);
+                state.localWeather = false;
+                assertEquals(state.rain, (float) wet.invoke(h, state));
+            }
+        } finally {
+            AtmosphereView.publishForTest(AtmosphereNow.EMPTY);
+        }
+    }
+
+    @Test void unloadedDripsNeitherBidNorSpeakAndRecoverWithTheirChunk() throws Exception {
+        var h = handlers();
+        var type = h.getClass();
+        var loaded = type.getDeclaredMethod("cheesefries$loadedSite", ClientLevel.class, BlockPos.class);
+        var distance = type.getDeclaredMethod("cheesefries$spotDistance", Air.State.class,
+                double.class, double.class, double.class);
+        var drip = type.getDeclaredMethod("cheesefries$drip", Air.State.class, String.class,
+                double.class, double.class, double.class, float.class, float.class, Operation.class);
+        loaded.setAccessible(true);
+        distance.setAccessible(true);
+        drip.setAccessible(true);
+        var state = new Air.State();
+        try (var scene = new ParticleScene()) {
+            for (int x : new int[]{-17, -16, -1, 0, 15, 16}) {
+                state.x = x + .5;
+                state.z = -.5;
+                for (boolean present : new boolean[]{true, false, true}) {
+                    scene.loaded = (cx, cz) -> present && cx == (x >> 4) && cz == -1;
+                    assertEquals(present, loaded.invoke(h, null, new BlockPos(x, 2, -1)));
+                    double d = (double) distance.invoke(h, state, state.x, 2., state.z);
+                    assertEquals(present ? 1 : 0, AirBudget.fade(d, 10, 32));
+                    Operation<Boolean> play = args -> { assertTrue(present); return true; };
+                    assertEquals(present, drip.invoke(h, state, "weather.drip.canopy",
+                            state.x, 2., state.z, .3f, 1f, play));
+                }
+            }
+            assertTrue(scene.reads.isEmpty());
+        }
+    }
+}
