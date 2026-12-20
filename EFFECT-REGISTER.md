@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Snow and sand handovers · 50, 52 and 57
+
+The paired AirSky chose sand as soon as its eased strength exceeded .001, even if the active blizzard was still dense. With a 256-block camera range, switching strength-one events at 22 m/s raised the environmental end from 14.883 to 571.259 in one tick. Switching the other way reached 778.233 before falling to 14.883. CloudFog.apply on a white test cloud at 96 blocks jumped by 62 RGB levels.
+
+The addon now evaluates both paired limits against the same incoming horizons and blends by storm share. During cancellation the combined fog cannot exceed the remaining sand and snow. The secondary sand tint now tracks sand's share of the obscurity. The original single-event policies still supply each endpoint. The Knot replay stayed between 10.170 and 14.883, changed less than .1 block per tick and peaked at three RGB levels in either direction. Clearing both events halfway through a switch reduced the worst consecutive horizon ratio from 21.80 to 1.91. All 193 strict checks passed, including short inherited restrictions. These are synthetic event sequences, not a claim about their frequency.
+
 ## Wind surveys after shelter · 53
 
 The crown and ground debris emitters decrement their survey timers only in eligible conditions. After 128 blocks of sheltered travel the original ground emitter requested .822819 from an old sand patch for eight further exposed ticks. WindSurveyMixin expires each timer when the player is more than 64 blocks from its previous survey. This conservative boundary exceeds the two survey radii of 22 and 24. The original emitter still decides whether conditions allow a survey.

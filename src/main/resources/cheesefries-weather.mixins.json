@@ -8,6 +8,7 @@
     "ShelterTravelMixin",
     "SkyTravelMixin",
     "StormFogMixin",
+    "StormTransitionMixin",
     "WindLeafMixin",
     "WindSurveyMixin"
   ],

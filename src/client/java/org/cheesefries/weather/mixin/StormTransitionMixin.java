@@ -1,0 +1,43 @@
+package org.cheesefries.weather.mixin;
+
+import net.minecraft.client.renderer.fog.FogData;
+import org.cheesefries.weather.StormTransition;
+import org.realisticworldgen.client.AirSky;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Slice;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(AirSky.class)
+abstract class StormTransitionMixin {
+    @Shadow private static double eventSand;
+    @Shadow private static double eventBlizzard;
+    @Shadow private static double eventObscurity;
+
+    @Shadow static void applyEventFog(FogData fog, double strength, double sand, double snow) {
+        throw new AssertionError();
+    }
+
+    @Inject(method = "applyEventFog(Lnet/minecraft/client/renderer/fog/FogData;DDD)V",
+            at = @At("HEAD"), cancellable = true)
+    private static void cheesefries$overlap(FogData fog, double strength, double sand, double snow, CallbackInfo ci) {
+        // Each endpoint goes through WG's unmodified single-event path.
+        if (strength <= .001 || sand <= .001 || snow <= .001) return;
+        StormTransition.blend(fog, strength, sand, snow, StormTransitionMixin::applyEventFog);
+        ci.cancel();
+    }
+
+    // Only the first tint after applyEventFog is sand. Preserve storm gloom and snow tint.
+    @ModifyArg(method = "applyUnscaled", index = 2,
+            slice = @Slice(from = @At(value = "INVOKE", target =
+                    "Lorg/realisticworldgen/client/AirSky;applyEventFog(Lnet/minecraft/client/renderer/fog/FogData;DDD)V")),
+            at = @At(value = "INVOKE", ordinal = 0, target =
+                    "Lorg/realisticworldgen/client/AirSky;tint(Lnet/minecraft/client/renderer/fog/FogData;[FF)V"))
+    private static float cheesefries$sandShare(float amount) {
+        double total = Math.max(eventObscurity, eventSand + eventBlizzard);
+        return total > eventSand ? (float) (amount * eventSand / total) : amount;
+    }
+}
