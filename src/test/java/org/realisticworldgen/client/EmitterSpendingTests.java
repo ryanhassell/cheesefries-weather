@@ -77,7 +77,9 @@ class EmitterSpendingTests {
             effect.emit(air, 1);
         }
         double average = DRAWS.get().size() / 512.0;
+        System.out.printf("%s mean requests at share 1 = %.3f%n", effect.name(), average);
         EffectProbe.check(average <= 1.15, effect.name() + " mean requests at share 1 = " + average);
+        EffectProbe.check(average >= .85, effect.name() + " lost its allocation at share 1");
     }
 
     @Test void fortySynchronizedBreathsShareOneSlot() throws Exception {
@@ -104,6 +106,10 @@ class EmitterSpendingTests {
         var ash = emitter(AshFall.class);
         field(ash, "vent").set(ash, new double[]{0, 60, 0});
         field(ash, "flashing").setBoolean(ash, true);
+        spend(ash);
+        // A precomputed eruption path uses strike(), separate from the dome's flicker().
+        DRAWS.get().clear();
+        field(ash, "pending").set(ash, new AtmosphereFlashes.Path(new double[9], new double[9], new double[9], 1));
         spend(ash);
     }
 }

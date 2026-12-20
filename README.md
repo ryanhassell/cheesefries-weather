@@ -10,6 +10,6 @@ Build with JDK 25 and a directory containing the two matching dependency jars.
 
 The offline command assumes Gradle and Minecraft dependencies are already cached. It runs the checks compatible with the original preview. For updated World Generator builds, append `-PcheckPair`. If the same directory also holds one Biomes and one Mobs jar, Gradle adds both to the test runtime and runs their integration checks. They remain optional for the addon.
 
-Use `-PcheckPair=strict` to turn the E2 findings marked `OPEN` in test output into failing assertions. The supplied integration snapshot has 16 failing cases in this mode. The [effect register](EFFECT-REGISTER.md) identifies the jars, reproduction steps and remaining visual checks.
+Use `-PcheckPair=strict` to turn the findings marked `OPEN` in test output into failing assertions. The E2 integration snapshot reproduced 16 failures. The E3 run passed all 162 checks with World Generator `2d1bcfa`, Mobs `cbebb67` and the same Core and Biomes jars. The [effect register](EFFECT-REGISTER.md) identifies the builds, reproduction steps and remaining visual checks.
 
 This preview is under visual review. No release has been published.
