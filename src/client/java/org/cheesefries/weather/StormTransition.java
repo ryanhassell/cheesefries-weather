@@ -1,6 +1,7 @@
 package org.cheesefries.weather;
 
 import net.minecraft.client.renderer.fog.FogData;
+import org.realisticworldgen.client.clouds.HazeModel;
 
 public final class StormTransition {
     private StormTransition() {}
@@ -8,6 +9,38 @@ public final class StormTransition {
     @FunctionalInterface
     public interface Policy {
         void apply(FogData fog, double strength, double sand, double snow);
+    }
+
+    public static void limit(FogData fog, float terrain, float sky, float cloud, double amount, double density) {
+        if (!(amount > 0) || !(terrain > 0) || !Float.isFinite(terrain)) return;
+        // WG clamps the sky and cloud horizons to terrain immediately, even when
+        // they started much farther away. Retain 3/4 on the first .0125 step.
+        double x = 1 + 11 * amount;
+        double retained = Math.max(0, 1 - 2 * amount) / (x * x);
+        fog.environmentalEnd = limitGain(terrain, fog.environmentalEnd, density);
+        fog.skyEnd = limitGain(sky, horizon(sky, fog.skyEnd, retained), density);
+        fog.cloudEnd = limitGain(cloud, horizon(cloud, fog.cloudEnd, retained), density);
+    }
+
+    private static float limitGain(float incoming, float end, double density) {
+        // Above 100%, the first storm step can already halve the entire remaining
+        // distance again. Ramp that extra density in over the open-air interval.
+        // Preserve WG's full gain at the start of the cloud whiteout ramp.
+        double whiteout = HazeModel.WHITEOUT_RAMP_END * density;
+        if (density > 1 && end > whiteout && end < incoming && Float.isFinite(incoming)) {
+            double loss = (incoming - end) / (incoming - whiteout);
+            double gain = 1 + (density - 1) * loss * loss;
+            double target = end / gain;
+            // Invert both branches of FogDensity.start before WG runs its slider.
+            double input = Math.min(target * density, incoming - (incoming - target) / density);
+            return Math.max(end, (float) input);
+        }
+        return end;
+    }
+
+    private static float horizon(float incoming, float applied, double retained) {
+        if (!(applied < incoming) || !Float.isFinite(incoming)) return applied;
+        return Math.max(applied, (float) (incoming * retained));
     }
 
     public static void blend(FogData fog, double strength, double sand, double snow, Policy policy) {

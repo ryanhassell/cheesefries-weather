@@ -1,8 +1,11 @@
 package org.cheesefries.weather.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.fog.FogData;
 import org.cheesefries.weather.StormTransition;
 import org.realisticworldgen.client.AirSky;
+import org.realisticworldgen.client.FogDensityOption;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,6 +31,17 @@ abstract class StormTransitionMixin {
         if (strength <= .001 || sand <= .001 || snow <= .001) return;
         StormTransition.blend(fog, strength, sand, snow, StormTransitionMixin::applyEventFog);
         ci.cancel();
+    }
+
+    // Wrap only the outer call. During handover both policies must blend before the limit.
+    @WrapOperation(method = "applyUnscaled", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/AirSky;applyEventFog(Lnet/minecraft/client/renderer/fog/FogData;DDD)V"))
+    private static void cheesefries$stormHorizon(FogData fog, double strength, double sand, double snow,
+                                                  Operation<Void> original) {
+        float terrain = fog.environmentalEnd, sky = fog.skyEnd, cloud = fog.cloudEnd;
+        original.call(fog, strength, sand, snow);
+        if (strength > .001)
+            StormTransition.limit(fog, terrain, sky, cloud, Math.min(strength, sand + snow), FogDensityOption.density());
     }
 
     // Only the first tint after applyEventFog is sand. Preserve storm gloom and snow tint.

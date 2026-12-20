@@ -27,6 +27,59 @@ class StormTransitionTests {
         return fog;
     }
 
+    @Test void openingAndShelteringKeepTheDistantBandFromSnapping() {
+        for (boolean dust : new boolean[]{true, false}) {
+            for (double slider : new double[]{1, 2}) {
+                var last = scene();
+                for (int tick = 1; tick <= 160; tick++) {
+                    double amount = Math.min(tick, 160 - tick) * AirSky.EASE;
+                    var fog = scene();
+                    var before = FogDensity.Snapshot.of(fog);
+                    AirSky.applyEventFog(fog, amount, dust ? amount : 0, dust ? 0 : amount);
+                    float end = fog.environmentalEnd;
+                    StormTransition.limit(fog, before.end(), before.skyEnd(), before.cloudEnd(), amount, slider);
+                    FogDensity.scale(fog, before, slider, amount);
+                    if (slider == 1 || end <= 96 * slider)
+                        assertEquals(FogDensity.end(before.end(), end, slider, FogDensity.minEnd(amount, slider)),
+                                fog.environmentalEnd, "default and whiteout must match the original policy");
+                    if (tick == 1 || tick == 159) assertTrue(fog.cloudEnd > 1300);
+                    if (tick == 80) assertEquals(fog.environmentalEnd, fog.cloudEnd);
+                    if (tick == 160) assertEquals(before, FogDensity.Snapshot.of(fog));
+                    double delta = Math.min(1, 288 / fog.environmentalEnd) - Math.min(1, 288 / last.environmentalEnd);
+                    assertTrue(Math.abs(delta) < .4, "terrain at tick " + tick + " jumped by " + delta);
+                    last = fog;
+                }
+            }
+        }
+    }
+
+    @Test void higherDensityNeverOpensTheHorizonOrClearsIncomingMist() {
+        for (int tick = 1; tick <= 40; tick++) {
+            double amount = tick * AirSky.EASE;
+            for (int sky : new int[]{128, 256, 384, 512}) {
+                for (float prior : new float[]{1024, 768, 320, 96, 5}) {
+                    var last = scene();
+                    last.skyEnd = sky;
+                    for (int step = 0; step <= 40; step++) {
+                        var fog = scene();
+                        fog.skyEnd = sky;
+                        var before = FogDensity.Snapshot.of(fog);
+                        fog.environmentalEnd = prior;
+                        AirSky.applyEventFog(fog, amount, amount, 0);
+                        double slider = FogDensityOption.density(step);
+                        StormTransition.limit(fog, prior, sky, before.cloudEnd(), amount, slider);
+                        assertTrue(fog.environmentalEnd <= prior);
+                        FogDensity.scale(fog, before, slider, amount);
+                        assertTrue(fog.environmentalEnd <= last.environmentalEnd + .001);
+                        assertTrue(fog.skyEnd <= last.skyEnd + .001);
+                        assertTrue(fog.cloudEnd <= last.cloudEnd + .001);
+                        last = fog;
+                    }
+                }
+            }
+        }
+    }
+
     @Test void snowAndSandHandoversKeepTheHorizonBetweenTheirOwnLimits() throws Exception {
         var strength = field("eventObscurity");
         var sand = field("eventSand");
