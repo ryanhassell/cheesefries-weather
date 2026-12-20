@@ -8,6 +8,15 @@ import org.realisticworldgen.client.clouds.HazeModel;
 public final class CloudHaze {
     private CloudHaze() {}
 
+    /** On a covered jump, use the same gap as the terrain smoother. While the mesh is
+     * unavailable, only clear if even a deck touching the camera cannot produce haze. */
+    public static boolean outsideDeckHaze(AtmosphereSkyMapping.Input input, double base, double cover) {
+        if (!input.ready() || !Double.isFinite(input.skyDarkness()) || !Double.isFinite(cover)) return false;
+        double gap = base - input.cameraY();
+        return AtmosphereSkyMapping.underDeckWeight(Double.isFinite(gap) ? gap : 0,
+                cover, input.skyDarkness()) == 0;
+    }
+
     // WG eases the deck to 20 blocks and the other visibility limits to 24. Compare
     // their fractions on the same scale before taking the minimum. At two chunks,
     // reading a 12-block span as an 8-block span exaggerates the deck by 50%.

@@ -4,6 +4,7 @@ import net.minecraft.client.renderer.WeatherEffectRenderer;
 import net.minecraft.client.renderer.WeatherEffectRenderer.ColumnInstance;
 import net.minecraft.client.renderer.state.level.WeatherRenderState;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.level.biome.Biome.Precipitation;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
@@ -11,6 +12,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.realisticworldgen.client.RainColumnWind;
+import org.realisticworldgen.fabric.AtmosphereWeatherAdapter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +21,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PrecipitationEdgeTests {
     private final PrecipitationEdge edge = new PrecipitationEdge();
+
+    @Test void aLiquidGridKeepsRainMotionAndLightWhenSnowBecomesDominant() {
+        // Seed 1337, fixed station (6048, -6752), ten ticks apart. Liquid stays
+        // above the camera entry threshold while the dominant phase changes.
+        var before = new AtmosphereWeatherAdapter.Column(.157216042f, .157674551f);
+        var after = new AtmosphereWeatherAdapter.Column(.157552436f, .157338217f);
+        assertEquals(Precipitation.SNOW, AtmosphereWeatherAdapter.phase(before));
+        assertEquals(Precipitation.RAIN, AtmosphereWeatherAdapter.phase(after));
+        assertEquals(Precipitation.RAIN, PrecipitationEdge.columnPhase(AtmosphereWeatherAdapter.phase(before), true));
+        assertEquals(Precipitation.RAIN, PrecipitationEdge.columnPhase(AtmosphereWeatherAdapter.phase(after), true));
+        assertEquals(Precipitation.NONE, PrecipitationEdge.columnPhase(Precipitation.NONE, true));
+        for (var phase : Precipitation.values()) {
+            assertEquals(phase, PrecipitationEdge.columnPhase(phase, false));
+        }
+    }
 
     private static ColumnInstance column(int x, int z) {
         return new ColumnInstance(x, z, 70, 90, 0, 0, 0);

@@ -58,10 +58,7 @@ abstract class SkyTravelMixin {
     @Inject(method = CHEESEFRIES_STEP, at = @At("RETURN"))
     private void cheesefries$haze(AtmosphereSkyMapping.Input input, double base, double cloud, int color,
                                   CallbackInfo ci) {
-        // A destination mesh may still be warming up. Clear the old haze only
-        // when the weather sample rules it out even at the closest possible base.
-        if (cheesefries$jump && input.ready() && Double.isFinite(input.skyDarkness())
-                && Double.isFinite(cloud) && AtmosphereSkyMapping.underDeckWeight(0, cloud, input.skyDarkness()) == 0) {
+        if (cheesefries$jump && CloudHaze.outsideDeckHaze(input, base, cloud)) {
             underWeight = 0;
         } else if (underWeight != cheesefries$previousWeight) {
             underWeight = CloudHaze.limit(cheesefries$previousWeight, underWeight,

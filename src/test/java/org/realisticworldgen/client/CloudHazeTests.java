@@ -8,6 +8,23 @@ import org.realisticworldgen.client.clouds.gpu.CloudFrameValues;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CloudHazeTests {
+    @Test void anArrivalAboveTheCloudCannotKeepTheHazeFromBelowIt() {
+        var sky = new AtmosphereSkyMapping.Input(true, .84, 1, false, 512, 0, 0, Double.NaN, 356, 512);
+        assertTrue(CloudHaze.outsideDeckHaze(sky, 252, .91));
+        assertTrue(CloudHaze.outsideDeckHaze(sky, 616, .91));
+        for (double base : new double[]{356, 372, 520, 615}) {
+            assertFalse(CloudHaze.outsideDeckHaze(sky, base, .91));
+        }
+    }
+
+    @Test void aMissingDeckStillNeedsClearWeatherToRuleOutHaze() {
+        var sky = new AtmosphereSkyMapping.Input(true, .84, 1, false, 512, 0, 0, Double.NaN, 356, 512);
+        assertFalse(CloudHaze.outsideDeckHaze(sky, Double.NaN, .91));
+        assertTrue(CloudHaze.outsideDeckHaze(sky, Double.NaN, .2));
+        assertFalse(CloudHaze.outsideDeckHaze(sky, 252, Double.NaN));
+        assertFalse(CloudHaze.outsideDeckHaze(AtmosphereSkyMapping.Input.clear(512), 252, 0));
+    }
+
     // cloud_frame.glsl cloud_haze, with the camera at Y84, a face at Y104 and sea level 63.
     private static double haze(CloudFrameValues frame, double distance) {
         double h = frame.hazeScaleHeight;

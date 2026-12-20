@@ -2,6 +2,7 @@ package org.cheesefries.weather;
 
 import net.minecraft.client.renderer.WeatherEffectRenderer.ColumnInstance;
 import net.minecraft.client.renderer.state.level.WeatherRenderState;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.realisticworldgen.client.RainColumnWind;
 
@@ -38,6 +39,11 @@ public final class PrecipitationEdge {
 
     public float widthX() { return widthX; }
     public float widthZ() { return widthZ; }
+
+    /** Only reached with positive column intensity. Planet snow has its own wind-driven particles. */
+    public static Biome.Precipitation columnPhase(Biome.Precipitation phase, boolean liquidGrid) {
+        return liquidGrid && phase == Biome.Precipitation.SNOW ? Biome.Precipitation.RAIN : phase;
+    }
 
     public static void omitCenter(List<ColumnInstance> columns, Vec3 camera) {
         if (columns.isEmpty()) return;

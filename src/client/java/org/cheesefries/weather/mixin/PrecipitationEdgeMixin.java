@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.WeatherEffectRenderer;
 import net.minecraft.client.renderer.WeatherEffectRenderer.ColumnInstance;
 import net.minecraft.client.renderer.state.level.WeatherRenderState;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.cheesefries.weather.PrecipitationEdge;
 import org.realisticworldgen.client.AtmosphereFacade;
@@ -16,6 +17,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -24,12 +26,26 @@ import java.util.List;
 @Mixin(WeatherEffectRenderer.class)
 abstract class PrecipitationEdgeMixin {
     @Unique private boolean cheesefries$localPrecipitation;
+    @Unique private boolean cheesefries$liquidGrid;
     @Unique private final PrecipitationEdge cheesefries$edge = new PrecipitationEdge();
+
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void cheesefries$gridType(ClientLevel level, float partial, Vec3 camera,
+            WeatherRenderState state, CallbackInfo ci) {
+        cheesefries$liquidGrid = AtmosphereFacade.active(level);
+    }
+
+    // WG moves generated snow columns into the rain list at RETURN. Select
+    // the rain factory before vanilla assigns snow motion and boosted light.
+    @ModifyVariable(method = "extractRenderState", at = @At("STORE"), ordinal = 0, allow = 1)
+    private Biome.Precipitation cheesefries$columnPhase(Biome.Precipitation phase) {
+        return PrecipitationEdge.columnPhase(phase, cheesefries$liquidGrid);
+    }
 
     @Inject(method = "extractRenderState", at = @At("RETURN"))
     private void cheesefries$captureWind(ClientLevel level, float partial, Vec3 camera,
             WeatherRenderState state, CallbackInfo ci) {
-        if (state.intensity > 0 && AtmosphereFacade.active(level)) {
+        if (state.intensity > 0 && cheesefries$liquidGrid) {
             var sample = AtmosphereView.player().camera();
             cheesefries$edge.capture(state, level, sample.windX(), sample.windZ());
         } else {
