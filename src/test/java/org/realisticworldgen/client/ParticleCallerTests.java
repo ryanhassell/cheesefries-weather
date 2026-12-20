@@ -54,6 +54,15 @@ class ParticleCallerTests {
         assertTrue(scene.drops.isEmpty());
     }
 
+    @Test void glowDropPassesThroughFlowingWaterOfTheSameType() throws Exception {
+        // At 64.5 the drop is below the fluid surface, but this cell is not a source.
+        scene.sample = pos -> new Cell(false, false, WATER.color(), .75f);
+        var drop = glow(Stage.FALL);
+        drop.tick();
+        assertTrue(drop.isAlive());
+        assertTrue(scene.drops.isEmpty());
+    }
+
     @Test void quicksilverExpiresInOpenAirAndPicksStoneOnATie() {
         record Surface(double y) implements QuicksilverDropFall.World {
             public double solidTop(double from, double to) { return y; }
