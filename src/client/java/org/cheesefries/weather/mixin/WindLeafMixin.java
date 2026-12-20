@@ -5,8 +5,7 @@ import net.minecraft.client.particle.FallingParticle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.Blocks;
+import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.WindLeaf;
 import org.realisticworldgen.client.WeatherVisuals;
 import org.spongepowered.asm.mixin.Mixin;
@@ -56,10 +55,7 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
         }
         var pos = BlockPos.containing(x, y, z);
         var state = level.getBlockState(pos);
-        // Layered snow collides one layer below its surface. Powder snow lets particles
-        // pass through the whole block. A carried leaf should stop at the visible top.
-        if (state.is(Blocks.POWDER_SNOW) || state.is(Blocks.SNOW)
-                && y <= pos.getY() + state.getShape(level, pos).max(Direction.Axis.Y)) {
+        if (LeafSurface.snow(state, level, pos, y)) {
             remove();
             return;
         }

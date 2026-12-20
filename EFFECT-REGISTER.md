@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Snowy riverbanks · 53
+
+World Generator's RiverLeafParticle has its own airborne path before the current takes over. All 72 diverted flights passed the visible snow boundary in the headless bank fixture. The new tail hook shares the ordinary carried-leaf surface test while a flight is attached. All 72 now stop and release their particle slot. The hook costs one extra cell read per airborne routed tick and none after handoff.
+
+RiverLeafLandingTests runs the paired constructor, tick and removal code with synthetic cells and no terrain collision, then calls the actual tail handler. An opposing current took over at the water surface, reversed drift and kept the particle .02 blocks below the surface. Floating, snagged and sinking controls required no extra reads. Fabric Knot separately confirmed both transformed classes. All 189 isolated strict checks passed.
+
 ## Near-camera storm fog · 50 and 52
 
 AirSky applies event fog after the addon mist hook. In the 26.3 paired replay, rain with a −160 start and 768 end retained that start through a full sand or snow event. This raised the linear fog fraction at the eye from .17241 to .95238 or .94118. StormFogMixin preserves the incoming near fraction using the final slider-adjusted distance. It only moves a negative start toward zero when the end contracts under an obscurity signal.

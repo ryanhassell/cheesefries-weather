@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AtmosphereSkyAccess",
+    "RiverLeafMixin",
     "ShelterTravelMixin",
     "SkyTravelMixin",
     "StormFogMixin",
