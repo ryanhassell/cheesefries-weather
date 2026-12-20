@@ -35,9 +35,33 @@ public final class LeafSurface {
     }
 
     // Layered snow collides one layer below its visible surface. Powder snow lets
-    // particles pass through the whole block. Test only the cell containing the leaf.
+    // particles pass through the whole block.
     public static boolean snow(BlockState state, BlockGetter level, BlockPos pos, double y) {
-        return state.is(Blocks.POWDER_SNOW) || state.is(Blocks.SNOW)
-                && y <= pos.getY() + state.getShape(level, pos).max(Direction.Axis.Y);
+        return y <= snowHeight(state, level, pos);
+    }
+
+    private static double snowHeight(BlockState state, BlockGetter level, BlockPos pos) {
+        if (state.is(Blocks.POWDER_SNOW)) return pos.getY() + 1;
+        return state.is(Blocks.SNOW) ? pos.getY() + state.getShape(level, pos).max(Direction.Axis.Y)
+                : Double.NEGATIVE_INFINITY;
+    }
+
+    public static double stopHeight(BlockState state, BlockGetter level, BlockPos pos) {
+        if (state.isAir()) return Double.NEGATIVE_INFINITY;
+        var fluid = state.getFluidState();
+        return fluid.isEmpty() ? snowHeight(state, level, pos) : pos.getY() + fluid.getHeight(level, pos);
+    }
+
+    // First crossing of either horizontal face, including negative coordinates.
+    public static double exitHeight(double x0, double y0, double z0, double x, double y, double z) {
+        double t = Math.min(exitFraction(x0, x), exitFraction(z0, z));
+        return y0 + (y - y0) * t;
+    }
+
+    private static double exitFraction(double from, double to) {
+        double cell = Math.floor(from);
+        if (to >= cell + 1) return (cell + 1 - from) / (to - from);
+        if (to < cell) return (cell - from) / (to - from);
+        return 1;
     }
 }

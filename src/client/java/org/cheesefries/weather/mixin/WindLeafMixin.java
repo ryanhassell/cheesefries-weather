@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
     @Unique private WeatherVisuals.Flight cheesefries$flight;
     @Unique private float cheesefries$fullSize;
+    @Unique private double cheesefries$surface;
 
     protected WindLeafMixin(ClientLevel level, double x, double y, double z, TextureAtlasSprite sprite) {
         super(level, x, y, z, sprite);
@@ -28,6 +29,7 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
     @Override public void cheesefries$release(WeatherVisuals.Flight flight) {
         cheesefries$flight = flight;
         cheesefries$fullSize = quadSize;
+        cheesefries$surface = Double.NEGATIVE_INFINITY;
         oRoll = roll = flight.roll();
     }
 
@@ -64,14 +66,19 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
             return;
         }
         var pos = BlockPos.containing(x, y, z);
-        var state = level.getBlockState(pos);
-        if (LeafSurface.snow(state, level, pos, y)) {
-            remove();
-            return;
+        // A drop can reach the surface before leaving its column in the same tick.
+        // Use the previous sample only to choose which block to check first.
+        if (y <= cheesefries$surface && (Math.floor(xo) != pos.getX() || Math.floor(zo) != pos.getZ())) {
+            double exit = LeafSurface.exitHeight(xo, yo, zo, x, y, z);
+            if (exit <= cheesefries$surface) {
+                var from = BlockPos.containing(xo, yo, zo);
+                if (exit <= LeafSurface.stopHeight(level.getBlockState(from), level, from)) {
+                    remove();
+                    return;
+                }
+            }
         }
-        // Routed leaves use RiverLeafParticle instead. End fallback flights at the real fluid surface,
-        // including shallow flowing cells, without killing them in the air above a source.
-        var fluid = state.getFluidState();
-        if (!fluid.isEmpty() && y <= pos.getY() + fluid.getHeight(level, pos)) remove();
+        cheesefries$surface = LeafSurface.stopHeight(level.getBlockState(pos), level, pos);
+        if (y <= cheesefries$surface) remove();
     }
 }

@@ -3,6 +3,7 @@ package org.realisticworldgen.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.biome.Biome.Precipitation;
 import org.cheesefries.weather.LeafSurface;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
@@ -39,8 +40,9 @@ class AfterRainEdgeTests {
                 call.owner = Type.getInternalName(AfterRain.class);
             if (insn instanceof FieldInsnNode field && field.name.equals("SPLASH"))
                 method.instructions.set(field, new LdcInsnNode(field.name));
-            if (insn instanceof MethodInsnNode call && call.owner.equals(Type.getInternalName(Air.State.class))
-                    && (call.name.equals("waterSurface") || call.name.equals("top"))) {
+            if (insn instanceof MethodInsnNode call && (call.name.equals("getPrecipitationAt")
+                    || call.owner.equals(Type.getInternalName(Air.State.class))
+                    && (call.name.equals("waterSurface") || call.name.equals("top")))) {
                 call.setOpcode(Opcodes.INVOKESTATIC);
                 call.desc = "(L" + call.owner + ";" + call.desc.substring(1);
                 call.owner = Type.getInternalName(AfterRainEdgeTests.class);
@@ -67,6 +69,42 @@ class AfterRainEdgeTests {
 
     static int top(Air.State state, int x, int z) {
         return x == -15 ? -11 : -10;
+    }
+
+    static Precipitation getPrecipitationAt(ClientLevel level, BlockPos pos) {
+        assertEquals(-9, pos.getY(), "sample the exposed side of the block");
+        return switch (pos.getX()) {
+            case -17 -> Precipitation.NONE;
+            case -16 -> Precipitation.SNOW;
+            default -> Precipitation.RAIN;
+        };
+    }
+
+    @Test void globalRainCannotWetDesertOrSnowButPlanetShowersCan() throws Exception {
+        var h = handlers();
+        var pool = h.getClass().getDeclaredMethod("cheesefries$runoff", boolean.class, Air.State.class,
+                BlockPos.MutableBlockPos.class);
+        var drip = h.getClass().getDeclaredMethod("cheesefries$exposedDrip", boolean.class, Air.State.class,
+                BlockPos.MutableBlockPos.class);
+        pool.setAccessible(true);
+        drip.setAccessible(true);
+        var state = new Air.State();
+        var pos = new BlockPos.MutableBlockPos();
+        for (boolean local : new boolean[]{false, true}) {
+            state.localWeather = local;
+            for (float rain : new float[]{.9f, 0f}) {
+                state.rain = rain; // Active rain and subsequent drainage use the same sites.
+                for (int x = -17; x <= -14; x++) {
+                    boolean wet = local || x >= -15;
+                    assertEquals(wet, pool.invoke(h, true, state, pos.set(x, -9, -1)));
+                    assertEquals(false, pool.invoke(h, false, state, pos));
+                    // The block above the cursor is a roof at -10 or a canopy above ground at -11.
+                    assertEquals(wet, drip.invoke(h, true, state, pos.set(x, -11, -1)));
+                    assertEquals(false, drip.invoke(h, false, state, pos));
+                    assertEquals(false, drip.invoke(h, true, state, pos.set(x, -13, -1)), "buried ceiling");
+                }
+            }
+        }
     }
 
     @Test void cachedImpactsNeedTheSameSurfaceAtEmission() throws Exception {

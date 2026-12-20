@@ -302,6 +302,73 @@ class WindLeafCollisionTests {
         }
     }
 
+    @Test void aLeafCanTouchWaterOrSnowBeforeLeavingTheBankInOneTick() throws Exception {
+        int missed = 0, falseHits = 0, cases = 0;
+        for (boolean alongX : new boolean[]{true, false}) for (int sign : new int[]{-1, 1})
+        for (int seam : new int[]{-16, 0, 16}) for (double wind : new double[]{.25, .9, 2.25})
+        for (int kind : new int[]{1, 8, -1, -5}) for (double hit : new double[]{.25, .75}) {
+            // Match the displayed trajectory. The centre exits halfway through the last
+            // tick. Only a surface reached before that can stop this particular leaf.
+            double phase = Math.atan2(alongX ? 0 : sign, alongX ? sign : 0);
+            client.wind(alongX ? sign * wind : 0, alongX ? 0 : sign * wind, 0);
+            var path = client.flight(phase);
+            double start = seam, y = -3 + (kind > 0 ? kind / 9f : -kind / 8f);
+            for (int tick = 0; tick < 12; tick++) {
+                path.step();
+                start -= (alongX ? path.vx() : path.vz()) * (tick == 11 ? .5 : 1);
+                y -= path.vy() * (tick == 11 ? hit : 1);
+            }
+            var cell = kind > 0 ? new ParticleScene.Cell(false, false, MapColor.WATER, kind / 9f)
+                    : new ParticleScene.Cell(false, false, MapColor.SNOW, 0, -kind);
+            try (var scene = new ParticleScene()) {
+                scene.sample = p -> p.getY() == -3 && ((alongX ? p.getX() : p.getZ()) < seam) == (sign > 0)
+                        ? cell : ParticleScene.AIR;
+                var leaf = (Leaf) type.getDeclaredConstructors()[0].newInstance(null,
+                        alongX ? start : .5, y, alongX ? .5 : start, null);
+                client.carry(leaf, phase);
+                for (int i = 0; i < 12; i++) {
+                    assertTrue(leaf.isAlive());
+                    tick(leaf);
+                }
+                assertEquals(12, scene.reads.size());
+                if (hit < .5 && leaf.isAlive()) missed++;
+                if (hit > .5 && !leaf.isAlive()) falseHits++;
+                cases++;
+            }
+        }
+        System.out.printf("Bank crossings %d, missed contacts %d, false contacts %d%n", cases, missed, falseHits);
+        assertEquals(0, missed);
+        assertEquals(0, falseHits);
+    }
+
+    @Test void aChangedBankIsCheckedAgainBeforeTrustingTheOldSurface() throws Exception {
+        client.wind(.9, .9, 0);
+        double phase = Math.PI / 4;
+        var path = client.flight(phase);
+        path.step();
+        double x = -path.vx(), z = -path.vz(), y = .875 - path.vy();
+        path.step();
+        // Leave the column across Z at .5 and X at .75. Contact at .625
+        // is already outside the column even though X has not crossed.
+        x -= path.vx() * .75;
+        z -= path.vz() * .5;
+        for (double hit : new double[]{.25, .625})
+        for (boolean drained : new boolean[]{true, false}) for (boolean wet : new boolean[]{true, false}) {
+            try (var scene = new ParticleScene()) {
+                var leaf = (Leaf) type.getDeclaredConstructors()[0].newInstance(null, x, y - path.vy() * hit, z, null);
+                client.carry(leaf, phase);
+                scene.sample = p -> ParticleScene.WATER;
+                tick(leaf);
+                assertTrue(leaf.isAlive());
+                scene.sample = p -> (p.getX() < 0 && p.getZ() < 0 ? !drained : wet)
+                        ? ParticleScene.WATER : ParticleScene.AIR;
+                tick(leaf);
+                assertEquals((drained || hit > .5) && !wet, leaf.isAlive());
+                assertEquals(drained && hit < .5 ? 3 : 2, scene.reads.size());
+            }
+        }
+    }
+
     @Test void movingParallelToASideDoesNotCountAsImpact() throws Exception {
         try (var scene = new ParticleScene()) {
             for (double phase : new double[]{0, Math.PI}) {

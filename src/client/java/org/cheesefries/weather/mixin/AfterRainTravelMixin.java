@@ -4,10 +4,12 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.biome.Biome;
 import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.SkyTravel;
 import org.objectweb.asm.Opcodes;
@@ -42,6 +44,27 @@ abstract class AfterRainTravelMixin {
             "Lnet/minecraft/client/multiplayer/ClientLevel;hasChunkAt(Lnet/minecraft/core/BlockPos;)Z"))
     private boolean cheesefries$loadedSite(ClientLevel level, BlockPos pos) {
         return LeafSurface.loaded(level, pos.getX(), pos.getZ());
+    }
+
+    // Vanilla rain strength is global. Check the climate at the site, not the current
+    // rain switch, so real runoff survives clearing skies. Planet storms own their phase.
+    // The survey cursor still points one block above the ground after the landing test.
+    @ModifyExpressionValue(method = "survey", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/AfterRain;hollow(Lorg/realisticworldgen/client/Air$State;III)Z"))
+    private boolean cheesefries$runoff(boolean hollow, Air.State state, @Local BlockPos.MutableBlockPos pos) {
+        return hollow && (state.localWeather || state.level.getPrecipitationAt(pos) == Biome.Precipitation.RAIN);
+    }
+
+    // The second air check is directly below a candidate. A buried ceiling or an
+    // interior floor cannot catch rain. The no-leaves height keeps layered canopies.
+    @ModifyExpressionValue(method = "survey", at = @At(value = "INVOKE", ordinal = 1,
+            target = "Lnet/minecraft/world/level/block/state/BlockState;isAir()Z"))
+    private boolean cheesefries$exposedDrip(boolean air, Air.State state, @Local BlockPos.MutableBlockPos pos) {
+        if (!air) return false;
+        int x = pos.getX(), y = pos.getY() + 1, z = pos.getZ();
+        if (y < state.top(x, z)) return false;
+        return state.localWeather || state.level.getPrecipitationAt(state.scratch.set(x, y + 1, z))
+                == Biome.Precipitation.RAIN;
     }
 
     @Redirect(method = "weight", at = @At(value = "INVOKE",
