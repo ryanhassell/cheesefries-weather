@@ -70,6 +70,40 @@ class WindLeafCollisionTests {
         assertTrue(info.isCancelled());
     }
 
+    @Test void chunkLossEndsFlightBeforeMotionOrSamplingAndChecksOnlyTheOccupiedChunk() throws Exception {
+        try (var scene = new ParticleScene()) {
+            var leaf = spawn(8);
+            client.wind(.9, 0, 0);
+            client.carry(leaf, 0);
+            tick(leaf);
+            var before = leaf.getBoundingBox();
+            assertEquals(1, scene.chunkChecks);
+            scene.loaded = (x, z) -> false;
+            tick(leaf);
+            assertFalse(leaf.isAlive());
+            assertEquals(before, leaf.getBoundingBox());
+            assertEquals(2, scene.chunkChecks);
+            assertEquals(1, scene.reads.size());
+        }
+    }
+
+    @Test void crossingIntoMissingNeighborsCannotReadAnEmptyPlaceholderAsAir() throws Exception {
+        for (int seam : new int[]{-16, 0, 16}) for (int sign : new int[]{-1, 1}) {
+            for (boolean present : new boolean[]{true, false}) try (var scene = new ParticleScene()) {
+                int target = Math.floorDiv(seam, 16) - (sign < 0 ? 1 : 0);
+                scene.loaded = (x, z) -> present || x != target;
+                var leaf = (Leaf) type.getDeclaredConstructors()[0].newInstance(null, seam - sign * .001, 8., .5, null);
+                client.wind(sign * .9, 0, 0);
+                client.carry(leaf, 0);
+                tick(leaf);
+                assertEquals(2, scene.chunkChecks);
+                assertEquals(present, leaf.isAlive());
+                assertEquals(present ? 1 : 0, scene.reads.size());
+                if (present) assertEquals(target, Math.floorDiv(scene.reads.getFirst().getX(), 16));
+            }
+        }
+    }
+
     @Test void leavingTheAreaStopsFallbackFlightsBeforeTheirNextWorldRead() throws Exception {
         try (var scene = new ParticleScene()) {
             int continued = 0;
@@ -92,6 +126,7 @@ class WindLeafCollisionTests {
                     continued, scene.reads.size() - 32);
             assertEquals(0, continued);
             assertEquals(32, scene.reads.size());
+            assertEquals(32, scene.chunkChecks);
         }
     }
 

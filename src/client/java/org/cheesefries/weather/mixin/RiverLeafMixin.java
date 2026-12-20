@@ -1,6 +1,8 @@
 package org.cheesefries.weather.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -37,11 +39,34 @@ abstract class RiverLeafMixin extends SingleQuadParticle {
         return true;
     }
 
+    // Camera.reset leaves the previous position intact until setup. Do not let a
+    // previous level's position discard a fresh leaf before its first frame.
+    @ModifyExpressionValue(method = "tick()V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;mainCamera()Lnet/minecraft/client/Camera;"))
+    private Camera cheesefries$activeCamera(Camera camera) {
+        return camera != null && camera.isInitialized() ? camera : null;
+    }
+
+    // WG already culled distant particles. A missing chunk otherwise reports empty
+    // fluid and puts even a snagged or floating leaf back into free fall.
+    @Inject(method = "tick()V", at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/client/multiplayer/ClientLevel;getFluidState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/FluidState;"),
+            cancellable = true)
+    private void cheesefries$checkChunk(CallbackInfo ci) {
+        if (LeafSurface.loaded(level, x, z)) return;
+        remove();
+        ci.cancel();
+    }
+
     @Inject(method = "tick()V", at = @At("TAIL"))
     private void cheesefries$snowBank(CallbackInfo ci) {
         // A leaf released near water can land on the bank instead. WG drops the
         // flight on handoff, so floating, snagged and sinking leaves stay with WG.
         if (removed) return;
+        if (!LeafSurface.stillLoaded(level, xo, zo, x, z)) {
+            remove();
+            return;
+        }
         // WG writes fresh drift alpha every tick and culls beyond 48 blocks. Fade
         // just the rendered alpha, so a returning camera restores the current drift.
         alpha *= LeafSurface.cameraFade(x, y, z, 40, 48);

@@ -39,7 +39,7 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
         if (removed) return;
         if (lifetime-- <= 0) { remove(); return; }
         float visible = LeafSurface.cameraFade(x, y, z, 48, 64);
-        if (visible <= 0) { remove(); return; }
+        if (visible <= 0 || !LeafSurface.loaded(level, x, z)) { remove(); return; }
         // The vanilla leaf layer is opaque. Taper only the sprite, keeping the collision
         // box and flight intact. Always start from the original size on camera return.
         if (lifetime < 12) visible *= (float) AirBudget.fade(12 - lifetime, 0, 12);
@@ -58,7 +58,8 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
         // Particle.move zeroes a blocked axis. End the flight before the next gust
         // can push the sprite back into the wall. Ignore sub-epsilon shape rounding
         // and components that were already zero in open air.
-        if (onGround || Math.abs(dx - xd) > 1e-7 || Math.abs(dz - zd) > 1e-7) {
+        if (onGround || Math.abs(dx - xd) > 1e-7 || Math.abs(dz - zd) > 1e-7
+                || !LeafSurface.stillLoaded(level, xo, zo, x, z)) {
             remove();
             return;
         }

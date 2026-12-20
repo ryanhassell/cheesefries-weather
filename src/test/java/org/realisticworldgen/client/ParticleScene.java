@@ -30,12 +30,14 @@ import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 /**
@@ -76,6 +78,8 @@ final class ParticleScene implements AutoCloseable {
     static final TagKey<?> WATER_TAG = null;
     final List<BlockPos> reads = new ArrayList<>(), tints = new ArrayList<>();
     Function<BlockPos, Cell> sample = pos -> AIR;
+    BiPredicate<Integer, Integer> loaded = (x, z) -> true;
+    int chunkChecks;
     Vec3 river, flow = Vec3.ZERO;
     boolean initialized = true;
     final Vector3f forward = new Vector3f(0, 0, 1);
@@ -104,6 +108,11 @@ final class ParticleScene implements AutoCloseable {
     double getX() { return 0; }
     double getEyeY() { return 0; }
     double getZ() { return 0; }
+    static ParticleScene getChunkSource(ClientLevel level) { return getInstance(); }
+    boolean hasChunk(int x, int z) {
+        chunkChecks++;
+        return loaded.test(x, z);
+    }
     static Cell getBlockState(ClientLevel level, BlockPos pos) {
         var scene = getInstance();
         scene.reads.add(pos.immutable());
@@ -147,6 +156,15 @@ final class ParticleScene implements AutoCloseable {
         }
         // Replace null ClientLevel receiver calls with equivalent static fixture queries.
         for (var method : node.methods) for (var insn : method.instructions.toArray()) {
+            // The camera expression controls an early return inside the paired tick.
+            if (type == RiverLeafParticle.class && method.name.equals("tick")
+                    && insn instanceof MethodInsnNode call && call.name.equals("mainCamera")) {
+                String camera = "Lnet/minecraft/client/Camera;";
+                method.instructions.insert(call, new MethodInsnNode(Opcodes.INVOKESPECIAL, node.name,
+                        "cheesefries$activeCamera", "(" + camera + ")" + camera));
+                method.instructions.insert(call, new InsnNode(Opcodes.SWAP));
+                method.instructions.insert(call, new VarInsnNode(Opcodes.ALOAD, 0));
+            }
             if (type == RiverLeafParticle.class && insn instanceof MethodInsnNode call
                     && call.owner.equals(node.name) && call.name.equals("move")) {
                 call.setOpcode(Opcodes.INVOKESTATIC);
@@ -166,15 +184,19 @@ final class ParticleScene implements AutoCloseable {
                     || field.desc.equals("Lnet/minecraft/core/particles/SimpleParticleType;")))
                 method.instructions.set(field, new LdcInsnNode(field.name));
             if (insn instanceof MethodInsnNode call && call.owner.equals(LEVEL)
-                    && List.of("getBlockState", "getFluidState", "getGameTime", "getSkyDarken", "addParticle").contains(call.name)) {
+                    && List.of("getBlockState", "getFluidState", "getChunkSource", "getGameTime", "getSkyDarken", "addParticle").contains(call.name)) {
                 call.setOpcode(Opcodes.INVOKESTATIC);
                 call.owner = HERE;
                 call.desc = "(L" + LEVEL + ";" + call.desc.substring(1)
                         .replace("Lnet/minecraft/core/particles/ParticleOptions;", "Ljava/lang/String;");
             }
         }
-        if (type == RiverLeafParticle.class || node.name.endsWith("/WindLeafMixin"))
+        if (type == RiverLeafParticle.class || node.name.endsWith("/WindLeafMixin") || node.name.endsWith("/WindSurveyMixin"))
             replacements.put(Type.getInternalName(LeafSurface.class), Type.getInternalName(copy(LeafSurface.class)));
+        if (node.name.endsWith("/CrownChunkMixin") || node.name.endsWith("/WindSurveyMixin")) {
+            node.access &= ~Opcodes.ACC_ABSTRACT;
+            replacements.put(node.name, HERE + type.getSimpleName());
+        }
         if (node.name.equals("org/cheesefries/weather/mixin/WindLeafMixin")) {
             // Give the copied handler a concrete falling leaf with the same constructor.
             node.access &= ~Opcodes.ACC_ABSTRACT;
@@ -184,6 +206,7 @@ final class ParticleScene implements AutoCloseable {
         if (type == VentSmokeParticle.class)
             replacements.put(Type.getInternalName(VentShimmerParticle.class), Type.getInternalName(copy(VentShimmerParticle.class)));
         for (String ref : List.of("net/minecraft/client/Minecraft", "net/minecraft/client/renderer/GameRenderer",
+                "net/minecraft/client/multiplayer/ClientChunkCache",
                 "net/minecraft/client/Camera", "net/minecraft/client/player/LocalPlayer",
                 "net/minecraft/client/Options", "net/minecraft/client/OptionInstance",
                 Type.getInternalName(ParticleSettings.class), Type.getInternalName(StormFunnelRenderer.class),

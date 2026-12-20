@@ -6,6 +6,7 @@
     "AfterRainTravelMixin",
     "AirSkyAccess",
     "AtmosphereSkyAccess",
+    "CrownChunkMixin",
     "LeafDriftAccess",
     "PrecipitationEdgeMixin",
     "RiverLeafMixin",

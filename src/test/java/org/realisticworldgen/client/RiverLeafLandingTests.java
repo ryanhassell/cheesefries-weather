@@ -51,6 +51,63 @@ class RiverLeafLandingTests {
         return leaf;
     }
 
+    @Test void aResetCameraDoesNotCullFreshLeavesAtTheOldLevelsCoordinates() throws Exception {
+        try (var scene = new ParticleScene()) {
+            scene.initialized = false;
+            scene.camera = new Vec3(1024, 63, 512);
+            var leaf = spawn(.3);
+            try {
+                leaf.tick();
+                tail.invoke(leaf, (Object) null);
+                assertTrue(leaf.isAlive());
+                assertEquals(1, ParticleScene.value(leaf, "alpha"));
+                scene.initialized = true;
+                scene.camera = Vec3.ZERO;
+                leaf.tick();
+                assertTrue(leaf.isAlive());
+                int reads = scene.reads.size();
+                scene.camera = new Vec3(1024, 63, 512);
+                leaf.tick();
+                assertFalse(leaf.isAlive());
+                assertEquals(reads, scene.reads.size());
+                assertEquals(0, live.getInt(null));
+            } finally {
+                leaf.remove();
+            }
+        }
+    }
+
+    @Test void aVanishedRiverReleasesItsSlotWhileAGenuineDryBankStillRestartsFlight() throws Exception {
+        var gate = constructor.getDeclaringClass().getDeclaredMethod("cheesefries$checkChunk", CallbackInfo.class);
+        gate.setAccessible(true);
+        for (boolean loaded : new boolean[]{false, true}) try (var scene = new ParticleScene()) {
+            var leaf = spawn(.4);
+            var state = (LeafDrift.State) drift.get(leaf);
+            try {
+                scene.sample = p -> p.getY() == 0 ? ParticleScene.WATER : ParticleScene.AIR;
+                for (int i = 0; i < 40; i++) leaf.tick();
+                assertEquals(LeafDrift.Mode.FLOAT, state.mode);
+                scene.loaded = (x, z) -> loaded;
+                scene.sample = p -> ParticleScene.AIR;
+                scene.reads.clear();
+                var info = new CallbackInfo("tick", true);
+                gate.invoke(leaf, info);
+                if (!info.isCancelled()) {
+                    leaf.tick();
+                    tail.invoke(leaf, (Object) null);
+                }
+                assertEquals(!loaded, info.isCancelled());
+                assertEquals(loaded, leaf.isAlive());
+                assertEquals(loaded ? 1 : 0, live.getInt(null));
+                assertEquals(loaded, !scene.reads.isEmpty());
+                assertEquals(loaded ? LeafDrift.Mode.FALL : LeafDrift.Mode.FLOAT, state.mode);
+            } finally {
+                leaf.remove();
+                assertEquals(0, live.getInt(null));
+            }
+        }
+    }
+
     @Test void aWallCannotHandBlockedWindToAnOutgoingCurrent() throws Exception {
         var delivered = constructor.getDeclaringClass().getDeclaredMethod("cheesefries$delivered",
                 Object.class, double.class, RandomGenerator.class);

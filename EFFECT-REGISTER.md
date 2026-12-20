@@ -6,6 +6,15 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Wind, missing chunks and camera reset · 22 and 53
+
+**234/234 strict checks passed** on the isolated 26.3 pairing. Only Weather changed. The 26.3 `ClientLevel.hasChunk` returns true unconditionally, including via `LevelReader.hasChunkAt`. The empty client chunk reports void air and empty fluid. The affected Weather hooks now consult `ClientChunkCache` without requesting a load.
+
+* With the camera nearby, 32 fallback leaves in vanished chunks accumulated 1,920 more live ticks and 1,920 block reads over 60 ticks. All 32 floating leaves fell through the simulated missing river, making 1,280 fluid and snow checks over 20 ticks. The corrected paths retire them with zero subsequent block or fluid reads and no outstanding river slots. A real dry bank in a loaded chunk still restarts flight. Normal leaf ticks add one cache presence check, with a second only on a chunk crossing. A 128-block camera jump still drops the fallback before either check.
+* After a camera reset the position can belong to the old level. The river path retired 32/32 fresh leaves at that stale position. Now it retires zero while uninitialized and 32/32 with the distant camera active. Loaded and missing neighbors were checked at −16, 0 and 16 in both directions.
+* A separate Fabric Knot fixture ran the transformed WG crown and sand emitters with one permitted release per call, synthetic cache results and a stop at the first block read. All 16 calls per emitter reached the block check when loaded. None did with the destination absent or both chunks missing. Source, face and water checks also passed 18 signed-coordinate controls. An independent Knot pass exercised 256 wall-to-water transfers.
+* A 128-flight control on seeds 243, 847, 12345 and −431 reversed a dry 18 m/s gust into wet 24 m/s wind and then held calm for 80 ticks. Peak horizontal speed was .13342 blocks/tick, peak one-tick velocity change .03216 and the largest residual flutter .03084. No upward motion or instant reversal. Sixteen bearings and five ground materials capped the wind component of debris launch at .39 blocks/tick before scatter. Keep existing motion tuning. These are headless particle and query counts. Live frame cost and GPU appearance remain unmeasured.
+
 ## Waterline and river confluences · 47–51
 
 **227/227 strict checks passed** with the local 26.3 pairing and the previously compiled WG cloud fix. Weather changes only. The headless Fabric probe supplied bed and depth readings to the paired client, ran `WaterLight.tick`, `AirSky.tick` and `AirSky.apply`, and recorded the fog distances and RGBA before device submission.
