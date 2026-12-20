@@ -8,6 +8,8 @@ Build with JDK 25 and a directory containing the two matching dependency jars.
 
     .\gradlew.bat build --offline --no-daemon --max-workers=1 "-PlocalMods=C:\path\to\jars"
 
-The offline command assumes Gradle and Minecraft dependencies are already cached. Append `-PcheckPair` for the full headless suite against the updated World Generator jar. The original preview lacks the follow-up hooks. The [effect register](EFFECT-REGISTER.md) lists the verified jar, individual effects, regression fixtures and outstanding visual checks.
+The offline command assumes Gradle and Minecraft dependencies are already cached. It runs the checks compatible with the original preview. For updated World Generator builds, append `-PcheckPair`. If the same directory also holds one Biomes and one Mobs jar, Gradle adds both to the test runtime and runs their integration checks. They remain optional for the addon.
+
+Use `-PcheckPair=strict` to turn the E2 findings marked `OPEN` in test output into failing assertions. The supplied integration snapshot has 16 failing cases in this mode. The [effect register](EFFECT-REGISTER.md) identifies the jars, reproduction steps and remaining visual checks.
 
 This preview is under visual review. No release has been published.

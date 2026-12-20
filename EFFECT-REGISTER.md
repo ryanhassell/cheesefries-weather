@@ -1,6 +1,8 @@
 # Weather & Effects review · Minecraft 26.3
 
-This is a headless audit of the generation 243 family and the optional 0.1.0 preview. The starting revisions are Weather `0f94123`, World Generator (WG) `4e5f54a`, Core `81ec634`, Mobs `40235c6` and Biomes `ec32505`. The original preview passes the 77 base checks. All 90 checks pass with the follow-up WG 0.14.1 jar `34926997021595F88D93F5A52A436856B5380741188BD13CEDFC5A2DA302DCAD` (pair3). See the [build instructions](README.md) for both test modes.
+This is a headless audit of the generation 243 family and the optional 0.1.0 preview. The starting revisions are Weather `0f94123`, World Generator (WG) `4e5f54a`, Core `81ec634`, Mobs `40235c6` and Biomes `ec32505`. The E2 integration snapshot uses the Weather fixes in `fc84e89` and jar SHA-256 prefixes WG `34926997`, Core `A72D9AB2`, Mobs `FEFE5537` and Biomes `5B7416AA`. The WG jar matches pair3. Core changed since E1.
+
+**E2 has 16 open regression cases.** The original preview runs 134 compatible checks. The full integration suite runs 162 with `-PcheckPair` and records unresolved behavior as `OPEN` in the report. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) and [open cases](#open-e2-cases) describe both modes. Passing compatibility checks alone does not resolve the open cases.
 
 ## How to read the results
 
@@ -8,55 +10,57 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 WG owns all 46 custom particle definitions. `PlanetClient.onInitializeClient` registers 45 providers and calls `RiverLifeClient.particles` for the river leaf. Source checks found one registry entry and one provider per ID. `ParticleAssetsTests` inspects the two compiled registration methods and resolves 67 distinct sprite paths in the WG and Minecraft jars. The producer column names the emitting code, including optional Mobs consumers marked M. A provider alone would not demonstrate a use.
 
-For each particle the last column records **additional** evidence beyond the asset check. **Life** means an actual provider created a particle, which ran through removal with a stub sprite set, no level and no rendering. **Birth** stops before the first world-dependent tick. **Logic** tests only a named part of the calculation. **Untested** means the behavior still needs a client or a world. All on-screen appearance, real collision, spawn frequency and performance remain untested here. Sampled lifetimes do not certify every input or random roll.
+For each particle the last column records **additional** evidence beyond the asset check. **Life** runs a provider through removal with a stub sprite set. **Birth** stops before the first world-dependent tick. **Scene** runs particle code copied from the jar in memory, with synthetic column, camera or emitter inputs. **Logic** tests a named calculation. **Untested** means the behavior still needs a client or a world. Flight fixtures disable collision resolution. The landing check supplies the completed collision flags. All on-screen appearance, real collision, spawn frequency and performance remain untested. Sampled lifetimes do not certify every input or random roll.
+
+`EffectHookTests` checks 11 configured WG client Mixins against the 26.3 client jar. It resolves method owners, selectors, call targets and ordinals for water specks, fog, leaf routing and tint, sky, clouds, feature submission, particle creation, lightning and precipitation. These tests inspect bytecode without launching Fabric.
 
 | # | Particle ID | Actual producer or transition | Decision | Headless coverage |
 |---|---|---|---|---|
-| 01 | glow_worm_drip_hang | GlowWormBlock | Keep | Birth |
-| 02 | glow_worm_drip_fall | GlowWormDripParticle, hang expires | Keep | Birth |
-| 03 | glow_worm_drip_land | GlowWormDripParticle, fall hits ground | Keep | Birth |
-| 04 | quicksilver_drop | QuicksilverDripBlock | Keep | Birth, QuicksilverDropFall surface order |
+| 01 | glow_worm_drip_hang | GlowWormBlock | Keep | Scene, expiry requests one falling drop |
+| 02 | glow_worm_drip_fall | GlowWormDripParticle, hang expires | Keep | Scene, simulated landing and immersion |
+| 03 | glow_worm_drip_land | GlowWormDripParticle, fall hits ground | Keep | Scene, one land event and expiry |
+| 04 | quicksilver_drop | QuicksilverDripBlock | Keep | Birth and logic, first surface, tie and air expiry |
 | 05 | quicksilver_splash | QuicksilverDropParticle, pool or solid hit | Keep | Life |
-| 06 | alkali_fly | AlkaliFlies, SpentSalmonBlock | Keep | Birth |
-| 07 | sulfur_steam | SulfurSteam | Keep | Birth |
-| 08 | spring_steam | SpringSteam, GeyserJet, GeyserVentBlock, VolcanicDepthsAmbience, M VolcanicUndeadFx | Keep | Birth |
-| 09 | geyser_spray | GeyserJet | Keep | Birth |
-| 10 | vent_smoke | SulfideVentBlock | Keep | Birth |
-| 11 | vent_shimmer | SulfideVentBlock, VolcanicDepthsAmbience | Keep | Birth |
-| 12 | bioluminescence | BayGlow, ThrownBioluminescence in water | Keep | Birth |
+| 06 | alkali_fly | AlkaliFlies, SpentSalmonBlock | Keep | Scene, survives air and stops below water |
+| 07 | sulfur_steam | SulfurSteam | Keep | Scene, free rise and fade |
+| 08 | spring_steam | SpringSteam, GeyserJet, GeyserVentBlock, VolcanicDepthsAmbience, M VolcanicUndeadFx | Keep | Scene, free rise and fade. Volcanic source rate tested |
+| 09 | geyser_spray | GeyserJet | Keep | Scene, .85 launch, apex and descent. Vent cache untested |
+| 10 | vent_smoke | SulfideVentBlock | Keep | Scene, fluid height and air exit |
+| 11 | vent_shimmer | SulfideVentBlock, VolcanicDepthsAmbience | Keep underwater, rebuild dry WG caller | Scene, water exit. OPEN dry magma emits a water-only particle |
+| 12 | bioluminescence | BayGlow, ThrownBioluminescence in water | Keep | Scene, submergence and water exit |
 | 13 | bioluminescent_spark | ThrownBioluminescence in air, BottleGlow, BottledBioluminescenceItem, M CombJelly and AnglerfishRenderer | Keep | Life |
 | 14 | river_leaf | AutumnLeaves, FallingLeavesRiver, RiverLeafDrift via RiverLeafParticle.option | Rebuild flight, keep float | Logic, real LeafDrift fall → float → fall |
 | 15 | sea_foam | Shoreline, RapidSpray, SalmonThrows, M BearThrows, BaitballChurn, BeaverThrows, OrcaThrows, WhaleThrows | Rebuild WG cliff spray sizing | Life, follow-up cliff check |
 | 16 | ripple | AfterRain, SalmonThrows, M BaitballChurn, BeaverThrows, HeronThrows, RiverOtterThrows, OrcaThrows, WhaleThrows | Keep | Life |
-| 17 | silt | ReddThrows, streambed disturbed | Keep | Untested, requires bed tint |
-| 18 | blow | M OrcaThrows, WhaleThrows | Keep | Life |
-| 19 | wood_chip | M BeaverThrows | Keep | Birth |
-| 20 | fragment | M BearThrows, OtterThrows | Keep | Untested, requires ground tint |
-| 21 | breath | Breath, BreathingCaves | Keep | Life |
-| 22 | step_grain | Footfalls, FallingDust, WindAir, ReddThrows, M BearThrows, MuskOxThrows, RiverOtterThrows, WildBoarThrows | Rebuild WG crest velocity | Logic, direction and speed. Ground tint untested |
-| 23 | step_puff | Footfalls, FallingDust, WindAir, M BearThrows, MuskOxThrows, RiverOtterThrows, WildBoarThrows | Rebuild WG high-speed sizing | Logic, peak lifetime and growth. Ground tint untested |
-| 24 | pollen | LivingAir blossom, M SugarGlider | Keep | Life |
-| 25 | seed_fluff | LivingAir meadow | Keep | Life |
-| 26 | midge | LivingAir swarm | Keep | Life, dispersed swarm only |
+| 17 | silt | ReddThrows, streambed disturbed | Rebuild WG deep fallback | Scene, solid and waterlogged beds, downstream motion, exit and expiry. OPEN deep blue tint |
+| 18 | blow | M OrcaThrows, WhaleThrows | Keep | Life, whale and orca spout height and crosswind cap |
+| 19 | wood_chip | M BeaverThrows | Keep | Scene, 90-tick float extension, calibrated source current and flowing fallback |
+| 20 | fragment | M BearThrows, OtterThrows | Rebuild WG material selection | Scene, compiled FRAGMENT → GroundParticle.grain. OPEN water-colored shell and comb |
+| 21 | breath | Breath, BreathingCaves | Rebuild WG allocation | Life, OPEN synchronized breath budget. High-wind growth needs review |
+| 22 | step_grain | Footfalls, FallingDust, WindAir, ReddThrows, M BearThrows, MuskOxThrows, RiverOtterThrows, WildBoarThrows | Keep WG crest velocity fix | Scene, ground search, tint and free flight. Direction and speed tested |
+| 23 | step_puff | Footfalls, FallingDust, WindAir, M BearThrows, MuskOxThrows, RiverOtterThrows, WildBoarThrows | Keep WG puff sizing fix | Scene, including neutral fallback with no ground. Peak lifetime and size tested |
+| 24 | pollen | LivingAir blossom, M SugarGlider | Rebuild WG reset, keep pollen | Life, OPEN LivingAir damp timer |
+| 25 | seed_fluff | LivingAir meadow | Rebuild WG reset, keep drift | Life, OPEN shared damp timer |
+| 26 | midge | LivingAir swarm | Rebuild WG reset, keep swarm | Life, dispersed swarm only. OPEN shared damp timer |
 | 27 | wisp | MarshGas | Keep | Life |
-| 28 | ember | HeatAir, VolcanicDepthsAmbience | Keep | Life |
-| 29 | shimmer | HeatAir | Keep | Life |
-| 30 | fog | GasHaze, Catchment, Biomes lomas ambient particles | Keep hazard, distant rain and local mist cues | Life, biome spawn untested |
-| 31 | glint | ColdAir, Glitter | Keep | Logic, cold-air gate |
+| 28 | ember | HeatAir, VolcanicDepthsAmbience | Rebuild WG heat cache, keep ember | Life, volcanic sampling and OPEN HeatAir reset |
+| 29 | shimmer | HeatAir | Keep, use for dry magma | Life, survives dry magma fixture. OPEN HeatAir reset |
+| 30 | fog | GasHaze, Catchment, Biomes lomas ambient particles | Keep cues, rebuild WG reset | Life, OPEN gas floor carryover. Biome data tested |
+| 31 | glint | ColdAir, Glitter | Keep | Scene, near and far angular size and flash duration, cold gate |
 | 32 | sun_haze | SunShafts through local openings | Keep | Life |
 | 33 | sunbeam | CloudRays through cloud breaks | Keep | Life |
 | 34 | rainbow | Rainbows after rain or near WaterfallSpray, IceHalo | Rebuild WG timer and allocation | Logic, geometry, budget split, rollback and level change |
 | 35 | aurora | Aurora | Rebuild WG opacity trough | Life, follow-up packed alpha check |
 | 36 | bird | Skeins autumn dawn | Rebuild WG timer | Life, clock reset |
 | 37 | storm_cloud | DistantStorms when CloudStyleRouter does not own the sky | Keep fallback | Life |
-| 38 | rain_streak | RainCurtain, LocalRain, DistantStorms, Catchment, M WhaleThrows | Keep, rain lead owns motion | Logic, wind direction and descent |
-| 39 | tornado_debris | TornadoParticles, funnel look 4 and permitted detail | Keep shared type | Logic, FunnelGeometryE near-eye cap |
-| 40 | bolt | AtmosphereFlashes, AshFall | Keep | Life, near and distant |
-| 41 | ash | AshFall, Biomes volcanic_depths ambient particles | Keep | Life, biome spawn untested |
+| 38 | rain_streak | RainCurtain, LocalRain, DistantStorms, Catchment, M WhaleThrows | Keep, rain lead owns motion | Scene, descent, signed lean through camera reversal. Exposure gate tested |
+| 39 | tornado_debris | TornadoParticles, funnel look 4 and permitted detail | Rebuild WG allocation | Scene, all seven kinds, camera size cap, removal and slot release. OPEN near-eye overrun |
+| 40 | bolt | AtmosphereFlashes, AshFall | Keep bolts, rebuild WG flicker budget | Life, duplicate and sky gates. OPEN ash flicker exceeds share |
+| 41 | ash | AshFall, Biomes volcanic_depths ambient particles | Keep | Life and volcanic_depths data. Natural spawn untested |
 | 42 | ash_bed | AshFall | Keep | Life |
 | 43 | ash_billow | AshFall, cold plume | Keep | Life |
 | 44 | ash_billow_lit | AshFall, lit plume | Keep | Life |
-| 45 | lava_spatter | LavaFountain, VolcanicDepthsAmbience | Keep | Life |
+| 45 | lava_spatter | LavaFountain, VolcanicDepthsAmbience | Keep, review settings | Life, cooling tail, three-vent cap, dimension change and source probability |
 | 46 | volcanic_haze | VolcanicHaze | Keep | Life |
 
 The optional Mobs mod is the only producer for 18–20. Preserve them when testing just Core and WG. The original WG `ParticleSettings` lists 41 typed entries and a separate tornado debris switch. Review settings for 43–46. In particular, `VolcanicDepthsAmbience` checks the ember switch for spatter while `LavaFountain` emits it directly. These are settings questions, not evidence of unused assets.
@@ -71,24 +75,24 @@ The client registration census found 56 implementations of `AirEffect` installed
 | 48 | Surf, moving whitecaps, standing waves, eddies, sheen, glints and swash, SurfLevelRendererMixin → SurfRenderer → Core SurfMesh and SurfLook | Keep, inspect independently of 47 | Tested synthetic inland field at three breaking levels. Ocean and shore composition untested. |
 | 49 | Rapid and waterfall splashes, RapidSpray → RapidSprayModel, Shoreline → AirSurge, WaterfallSpray.tick | Keep, separate cliff foam sizing per 15 | Foam lifecycle sampled. World sampling, splash landing and perceived density untested. |
 | 50 | Coastal bank, ground mist, atmospheric visibility, WeatherFogMixin → AirSky → AtmosphereSky → WeatherVisuals.mist | Rebuild continuous horizons | Tested clear/trace/full ramps, overlap, 2–32 chunk examples, actual smoother, night color, short restrictions and density settings. LocalGroundMist yields to atmosphere authority on planet levels. |
-| 51 | Underwater color and specks, WaterLight → AirWater, BlueGrottoLight, WaterSpeckMixin | Keep | Tested depth, murk, specks and exclusion of water, lava and powder snow. Blindness and darkness exclusions inspected in WeatherFogMixin. Grotto rendering untested. |
-| 52 | Storm gloom, dust and snow walls, AirSky.applyUnscaled, SandstormFogPolicy, BlizzardFogPolicy, WindAir → SandLook → DustWallRenderer | Keep storms, rebuild WG state reset | Tested full storm visibility endpoints. Portal/disconnect, shelter and immersion untested. Check eventDust and cached wall reset. |
+| 51 | Underwater color and specks, WaterLight → AirWater, BlueGrottoLight, WaterSpeckMixin | Keep optics, rebuild WG survey reset | Tested depth, real AirSky water branch, grotto path and daylight, tint, specks and lava/snow isolation. OPEN wet portal retained lighting. No terrain queries. |
+| 52 | Storm gloom, dust and snow walls, AirSky.applyUnscaled, SandstormFogPolicy, BlizzardFogPolicy, WindAir → SandLook → DustWallRenderer | Keep storms, rebuild WG state reset | Tested storm endpoints and clearing event dust, SandLook and seaFog. OPEN old weather front after portal. |
 | 53 | Airborne leaves, Air.tick → AutumnLeaves.emitLeaves → WeatherClient.carry → FallingParticle.tick, FallingLeavesRiverMixin → FallingLeavesRiver | Rebuild | Tested declaring method, attachment filter, 36 phases × 300 ticks, bearing, reversal, wet fall, bounded shedding, seeding threshold, direct water probe and WG flight adapter. Block collisions and species spawns untested. |
-| 54 | Wind streaks, crest grit and devils, Air.tick → WispRenderer and WindAir. Loose ground debris via AutumnLeaves → WindGroundDebris | Keep streaks, rebuild high-wind scaling | Tested WG physical and fallback wind conversion. Field placement untested. Particle 27 is marsh light. Player push via LocalWeatherWind.tick stays independent. |
+| 54 | Wind streaks, crest grit and devils, Air.tick → WispRenderer and WindAir. Loose ground debris via AutumnLeaves → WindGroundDebris | Keep streaks, rebuild WG debris scaling | WindAir physical and fallback conversion tested. WindGroundDebris still uses raw velocity × material carry. Field placement and actual drift untested. |
 | 55 | Sky darkening, stars, dry overcast, PlanetClient → AtmosphereSky.tick → LocalSkyWeatherMixin. AtmosphereView receives Core AtmosphereTimeline frames | Keep | Tested cloud smoother entry and exit. Packet intro, stale-frame recovery and weather-clock changes untested. |
 | 56 | Style change and recovery, CloudRendererHookMixin → CloudStyleRouter → CloudStyleSwitch. A Vanilla Evolved, B Puffy Voxel, C Soft Volumetric, FAST selects A low | Rebuild WG handover, retain old sky until ready | Tested stub backend readiness, cancellation, context teardown, failure, retry and two-second boundary. GPU uploads, FAST and real frame cadence untested. |
 | 57 | Cloud edge and distance, CloudDistanceFade, CloudSmoothing, StyleAObjects, C march. Haze via CloudFog.capture and HazeModel | Rebuild moving edge, keep whiteout, cloud lead owns streaming | Tested CPU opacity at a fixed edge and through 4 → 24 → 4 chunks, and whiteout parity. Mesh cross-fades and marching untested. |
 | 58 | Low cloud deck, AtmosphereSky.tick → CloudStyleRouter.lowDeck → AtmosphereSkyMapping.Smoother | Rebuild distance changes, review underside color | Tested 4 → 32 chunks clear and 40% deck across 8 → 32 → 4 → 16. Smoother.tint has no production caller after the hook change. No GPU color claim. |
-| 59 | Cloud shadows, AirSky.tick → StormShadowRenderer.tick → ShadowMaskSource, submitted by SurfLevelRendererMixin | Keep | Untested |
-| 60 | Snow and hail, LocalSnow → SNOWFLAKE, LocalHail → snow-block chips. LocalPrecipitationEffectsMixin handles vanilla weather cues | Keep, rain lead owns physical rain | Tested wind projection and blizzard descent only. Exposure, impacts and double-spawn suppression untested. |
-| 61 | Lightning and funnel illumination, AtmosphereFlashes.tick and StormFunnelRenderer.refresh → VortexFeed, TornadoParticles.tick | Keep funnels, rebuild WG clock selection | Near and far bolt life, debris cap tested. Original renderer queried flashes by game time. Follow-up source uses weather ticks. Live clock divergence untested. |
-| 62 | Rainwater, drips and fish rings, AfterRain. Seep bubbles via WaterAir. CaveDripPackets → CaveDrips | Keep | Ripple life tested. Block placement, timing and bubble/drip impact untested. |
-| 63 | Puddles and logged vegetation, WeatherSurfaceTints.register. Cover, frost and glaze via WeatherLoggedCoverRenderer and WeatherSurfaceCoatingRenderer | Keep | Untested |
-| 64 | Salt-flat reflection, SurfLevelRendererMixin → SalarMirror, shares foam texture | Keep | Untested |
-| 65 | Thermal plume drift via PlumeWind. VeldFire draws flame and smoke. MercuryFluidRender and LavaLookRender register via PlanetClient. VolcanoQuakePayload → QuakeShake | Keep | Untested. Camera shake and molten fluid rendering require a client. |
+| 59 | Cloud shadows, AirSky.tick → StormShadowRenderer.tick → ShadowMaskSource, submitted by SurfLevelRendererMixin | Rebuild WG anchoring and teardown | Tested scene transitions, terrain and water receivers, sun angles and rollback. OPEN mask retained on disconnect and fixed receiver changes when camera crosses a grid line. No GPU test. |
+| 60 | Snow and hail, LocalSnow → SNOWFLAKE, LocalHail → snow-block chips. LocalPrecipitationEffectsMixin handles vanilla weather cues | Keep, rain lead owns physical rain | Tested wind projection, blizzard descent, unloaded/roof gates and three particle settings. Impacts and double-spawn suppression untested. |
+| 61 | Lightning and funnel illumination, AtmosphereFlashes.tick and StormFunnelRenderer.refresh → VortexFeed, TornadoParticles.tick | Keep WG clock fix, rebuild debris budget | Tested weather-time flash expiry, rollback, vanilla bolt suppression, depth layers and compression, and item 39. Live clock changes untested. |
+| 62 | Rainwater, drips and fish rings, AfterRain. Seep bubbles via WaterAir. CaveDripPackets → CaveDrips | Rebuild timer and seep share, keep rings | Ripple life tested. OPEN canopy timer and seep overrun. Natural impacts untested. |
+| 63 | Puddles and logged vegetation, WeatherSurfaceTints.register. Cover, frost and glaze via WeatherLoggedCoverRenderer and WeatherSurfaceCoatingRenderer | Keep | Mesh tests cover hidden joins, lift, partial boundary clipping and far frost/glaze grouping. Puddle tint and live updates untested. |
+| 64 | Salt-flat reflection, SurfLevelRendererMixin → SalarMirror, shares foam texture | Keep, inspect shorelines | Tested angle, rain and sampled texture alpha. Patch coverage over dry edges untested. |
+| 65 | Thermal plume drift via PlumeWind. VeldFire draws flame and smoke. MercuryFluidRender and LavaLookRender register via PlanetClient. VolcanoQuakePayload → QuakeShake | Rebuild WG fire cache and quake compensation | Plume clamp, lava cooling, quake envelope and scale tested. OPEN fire cache. Simulated pitch clipping leaves drift. Mercury and lava rendering untested. |
 | 66 | Seasonal terrain and leaves, SeasonClient → SeasonalGroundTint, SeasonalFoliageTint, SeasonalPlantModels | Keep existing settings | Untested. Seasonal leaf color off by default is intentional. |
-| 67 | Biome skies, water and atmospheric attributes, Biomes worldgen JSON → game environment attributes | Keep configured colors and distances, repair obsolete keys | Data inspection only, see below. |
-| 68 | M animal effects, SidewinderRenderer and SnailRenderer → TrackDecals, AnglerfishRenderer lure, HatchetfishRenderer counterlight, CombJellyRenderer, KrillSwarmRenderer, EmberGlowLayer | Keep | Untested apart from shared particle paths above |
+| 67 | Biome skies, water and atmospheric attributes, Biomes worldgen JSON → game environment attributes | Keep Biomes key repairs | Integration jar checks described below. Natural appearance untested. |
+| 68 | M animal effects, SidewinderRenderer and SnailRenderer → TrackDecals, AnglerfishRenderer lure, HatchetfishRenderer counterlight, CombJellyRenderer, KrillSwarmRenderer, EmberGlowLayer | Keep cues, rebuild WG and Mobs state resets | Tested ten emitter caps, masks, lure, jelly, krill, spout and track timing. OPEN track rollback, baitball expiry and bear/otter history. Invisibility and rendered layers untested. |
 | 69 | Weather map, PlanetMapScreen.receiveStorms → drawStorms | Keep | Untested |
 | 70 | Weather and ambient audio, AirEffect.voice in Thunder, WindBed, StormAudio, StormRoar, VortexAudio, WindAir, Catchment, Shoreline, AfterRain, LocalHail, BreathingCaves, CaveDrips, BiomeVoices, WaterVoices, VentVoices, M AnimalVoices. VolcanicDepthsAmbience.tick runs separately | Keep | Caller inspection only. No playback or sound changes. |
 | 71 | Old speed-class whitening, RiverWaterLook.WHITEN and RiverWaterRender.Whitened in WG 315db17 | Remove, already absent in preview | Source diff verified. Fast clean water must retain biome tint. |
@@ -96,7 +100,7 @@ The client registration census found 56 implementations of `AirEffect` installed
 
 ## Vanilla particle callers
 
-All rows 73–106 were checked in source only. Actual vanilla spawning and rendering remain **untested**. This list covers explicit `ParticleTypes` references in WG and Mobs client and main Java. The same type can serve unrelated effects. For instance, `cloud` here is a puff, separate from the sky in 55–58. `RiverLeafParticle.riverOptionFor` converts a compatible option to 14 when routing permits. Cherry and pale oak keep their original sprites.
+Rows 73–106 list source references. E2 tests the seep caller in 74 and exposure gates in 73 and 98. Actual vanilla spawning and rendering remain **untested**. This list covers explicit `ParticleTypes` references in WG and Mobs client and main Java. The same type can serve unrelated effects. For instance, `cloud` here is a puff, separate from the sky in 55–58. `RiverLeafParticle.riverOptionFor` converts a compatible option to 14 when routing permits. Cherry and pale oak keep their original sprites.
 
 | # | Minecraft type | Caller or converter | Decision |
 |---|---|---|---|
@@ -137,7 +141,7 @@ All rows 73–106 were checked in source only. Actual vanilla spawning and rende
 
 ## Biomes data
 
-The source review covered 69 base biome records and 13 optional animal-spawn variants. Rows 107–112 are data checks only. Natural spawn rates and colors in a running world are **untested**. The values are configured probabilities, including the two volcanic append modifiers.
+`BiomeEffectsTests` reads 69 base biome records and 13 optional animal-spawn variants from the integration jar. It checks duplicate visual keys, variant parity, the repaired colors, distance modifiers and 14 ambient callers. Rows 107–112 are data checks only. Natural spawn rates and colors in a running world are **untested**. The values are configured probabilities, including the two volcanic append modifiers.
 
 | # | Effect | Biome records | Decision |
 |---|---|---|---|
@@ -147,6 +151,33 @@ The source review covered 69 base biome records and 13 optional animal-spawn var
 | 110 | Local fog and ash | lomas .01 uses 30, volcanic_depths .0025 uses 41. salar has an empty ambient list | Keep. Even with zero strength HazeParticle.fog reaches .055 alpha |
 | 111 | Water fog distance | blackwater_river ×.4, glacial_flour_lakes and meltwater_river ×.3, muddy_river ×.5, peat_bog ×.55 | Keep underwater visibility rules |
 | 112 | Water fog colors | drowned_tower_karst, tower_karst, tepui_summit, tepui_wall, tepui_talus and duplicate in salar | Rebuild five obsolete keys under `minecraft:visual/water_fog_color`, remove salar duplicate. Biomes commit `75786e6` handles these |
+
+## Open E2 cases
+
+Each row describes one failing test in strict mode. WG owns the fixes except where Mobs is named. The simulation samples requests before game culling. It cannot predict the number of particles the player sees.
+
+| Case | Register | Reproduction and result | Follow-up |
+|---|---|---|---|
+| 1 | 17 | Silt starting at y=64.1 reaches nonsolid water at y=59 and tints #7E79FF. A real solid or waterlogged bed wins correctly. | Use the neutral fallback when the bounded search misses the bed. |
+| 2 | 20 | The compiled FRAGMENT registration calls GroundParticle.grain. A shell above #4040FF water reads that cell and becomes #5757FF. | Give shell and comb a material tint independent of water and terrain. |
+| 3 | 11, 29 | The volcanic dry-face sink uses only VENT_SHIMMER. In air it dies on tick one. HazeParticle.shimmer survives there. | Use the air effect for dry faces and keep the underwater provider. |
+| 4 | 59 | Under a fixed cover gradient, moving the camera 7.999 → 8.000 changes opacity at x=0 from .536060 to 0. | Anchor the coarse deck sampling grid to world coordinates. |
+| 5 | 59 | AirSky.forget clears terrain tiles and retains the shared mask and source. | Invalidate source and mask on teardown and validate readiness before cache reuse. |
+| 6 | 51 | Wet portal with old roof and zero sky still applies .45 light after reset and counts down 3 depth ticks and 19 bed ticks. | Reset both survey gates for the first frame of a new level. |
+| 7 | 21 | At share 1, 40 synchronized breathers average 40 requests per call. | Allocate the rounded total across the visible animals. |
+| 8 | 62, 74 | At share 1 a single seep averages two bubbles per call. | Debit both bubbles against the share. |
+| 9 | 40 | At share 1 an isolated ash flicker averages four bolt segments per call. | Account for the minimum segment batch in the allocation. |
+| 10 | 39, 61 | A single EF0 by the camera after 20 ticks has 248 pieces against target 200 on All and 99 against 80 on Decreased. Minimal gives zero. | Spend near-eye draws within the live target. |
+| 11 | 24–26, 62 | A level change at the same clock carries 3,599 wet ticks into both AfterRain and LivingAir. | Reset rain memory on a level change. |
+| 12 | 28–30, 52 | With new level epoch, front stays 1 and stale heat and gas request 2.6 and .8 at the same coordinates. | Reset the front and invalidate local surveys on a level change. |
+| 13 | 65 | A full fire list still holds 96/96 positions after 100 zero-bid ticks 1,000 blocks away. Only emit removes old entries. | Prune distant positions before bidding so new fires can occupy slots. |
+| 14 | 68 | After a same-level rollback from 100,000 to 0, both old track kinds revive. Following fails after the usual 8 or 10 ticks. | Clear future marks and follower deadlines. |
+| 15 | 68 | Mobs OtterThrows and BearThrows retain prior ID 7 and action histories when the level epoch increments. | Forget per-entity histories on level changes. |
+| 16 | 16, 68 | Mobs BaitballChurn expiry predicate keeps a tick-100,000 packet at tick 0. Normal expiry and disconnect pass. | Expire observations that now lie in the future. |
+
+The budget cases 7–9 use 512 calls each with visibility and immersion accepted. The synthetic breath survey represents synchronized animals. Case 10 accepts all requests for 20 ticks, shorter than every sampled lifetime. Case 16 exercises the compiled expiry predicate directly. Cases 11–13 seed the emitter caches without loading terrain.
+
+**Additional review.** The raw sand carry factor in WindGroundDebris gives 5.2 blocks/tick before jitter at 20 m/s, and its rate saturates at 1.5 m/s. Breath can launch at .488 blocks/tick in the same wind and still uses launch speed for puff growth. Check the visual units without changing gameplay wind. Simulating the quake pitch clamp at +90° leaves +89.73310° after 60 ticks at strength 1, although the unclipped deltas cancel. Inspect camera-only compensation. Salar reflection at a low angle can reach over 235/255 alpha. Check coverage of partially wet 4 × 4 shoreline patches in salar terrain. None of these additional observations is counted as a strict failure.
 
 ## Reproduction notes
 

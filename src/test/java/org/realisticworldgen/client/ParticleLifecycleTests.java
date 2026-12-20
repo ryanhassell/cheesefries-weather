@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 /** Exercise the paired World Generator providers without a world or camera. */
 class ParticleLifecycleTests {
     // These ticks only retain or swap sprite references. Fail on unexpected atlas access.
-    private static final FabricSpriteSet SPRITES = (FabricSpriteSet) Proxy.newProxyInstance(
+    static final FabricSpriteSet SPRITES = (FabricSpriteSet) Proxy.newProxyInstance(
             FabricSpriteSet.class.getClassLoader(), new Class<?>[]{FabricSpriteSet.class},
             (proxy, method, args) -> switch (method.getName()) {
                 case "first", "get" -> null;

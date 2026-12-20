@@ -4,6 +4,16 @@ plugins {
 
 repositories { mavenCentral() }
 def requiredMods = ['cheesefries-core': core_version, 'cheesefries-worldgen': worldgen_version]
+// Optional integration fixtures use the sibling preview jars only on the test runtime classpath.
+def pairedChecks = project.hasProperty('checkPair')
+def integrationMods = []
+if (pairedChecks && project.hasProperty('localMods')) {
+    for (def mod : ['biomes', 'mobs']) {
+        def jars = fileTree(dir: project.property('localMods'), include: "cheesefries-${mod}-*.jar",
+                exclude: ['*-sources.jar', '*-javadoc.jar'])
+        if (!jars.isEmpty()) integrationMods.add(jars.singleFile)
+    }
+}
 repositories {
     exclusiveContent {
         forRepository {
@@ -31,6 +41,7 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly files(integrationMods)
 
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
@@ -54,10 +65,13 @@ sourceSets.test {
     runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
 }
 test {
+    // Optional assertions for the E2 defects reproduced in the original integration jars.
+    systemProperty 'weather.verifyFixes', project.findProperty('checkPair') == 'strict'
     useJUnitPlatform {
         // Additional integration gates for the coordinator's follow-up World Generator jar.
         // The original preview (4e5f54a) predates these fixes.
-        if (!project.hasProperty('checkPair')) excludeTags 'wg-followup'
+        if (!pairedChecks) excludeTags 'wg-followup'
+        if (integrationMods.size() != 2) excludeTags 'integration'
     }
 }
 processResources {
