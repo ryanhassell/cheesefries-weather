@@ -4,6 +4,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.cheesefries.weather.WeatherClient;
@@ -114,6 +115,70 @@ class WindLeafCollisionTests {
             assertEquals(512, contacts);
             assertEquals(0, continued);
             assertEquals(0, repeats);
+        }
+    }
+
+    @Test void snowStopsCarriedLeavesAtTheRenderedSurface() throws Exception {
+        int contacts = 0, buried = 0;
+        try (var scene = new ParticleScene()) {
+            for (long seed : new long[]{243, 847, 12345, -431}) {
+                var random = new Random(seed);
+                for (int layers : new int[]{-1, 1, 2, 3, 4, 5, 6, 7, 8}) {
+                    var snow = new ParticleScene.Cell(false, false, MapColor.SNOW, 0, layers);
+                    scene.sample = p -> p.getY() == 0 ? snow : ParticleScene.AIR;
+                    double surface = layers < 0 ? 1 : layers / 8.;
+                    // SnowLayerBlock's collision is one layer lower than its shape.
+                    // Powder snow has no collision shape for ordinary falling particles.
+                    double floor = Math.max(0, layers - 1) / 8.;
+                    for (int n = 0; n < 8; n++) {
+                        var leaf = spawn(surface + .25 + random.nextDouble());
+                        leaf.solids = List.of(Shapes.box(-16, -1, -16, 16, floor, 16));
+                        client.wind(random.nextDouble(), -.4, n % 2);
+                        client.carry(leaf, random.nextDouble() * Math.TAU);
+                        for (int t = 0; t < 48; t++) {
+                            tick(leaf);
+                            if (leaf.getBoundingBox().minY <= surface) {
+                                contacts++;
+                                if (leaf.isAlive()) buried++;
+                                break;
+                            }
+                            assertTrue(leaf.isAlive(), "air above snow");
+                        }
+                    }
+                }
+            }
+        }
+        System.out.printf("Snow contacts %d, carried leaves still flying below surface %d%n", contacts, buried);
+        assertEquals(288, contacts);
+        assertEquals(0, buried);
+    }
+
+    @Test void shallowWaterAndPausedFramesUseTheRealSurfaceAndParticleClock() throws Exception {
+        try (var scene = new ParticleScene()) {
+            client.wind(.25, -.25, 1);
+            for (int depth = 1; depth <= 8; depth++) {
+                var water = new ParticleScene.Cell(false, false, MapColor.WATER, depth / 9f);
+                scene.sample = p -> p.getY() == -3 ? water : ParticleScene.AIR;
+                var leaf = spawn(-1.95);
+                var control = spawn(-1.95);
+                leaf.size(.05f);
+                control.size(.05f);
+                client.carry(leaf, .4);
+                client.carry(control, .4);
+                for (int t = 0; t < 50 && leaf.isAlive(); t++) {
+                    var bounds = leaf.getBoundingBox();
+                    int reads = scene.reads.size();
+                    for (int frame = 0; frame < 20; frame++) leaf.getQuadSize(frame / 20f);
+                    assertEquals(bounds, leaf.getBoundingBox());
+                    assertEquals(reads, scene.reads.size());
+                    tick(leaf);
+                    tick(control);
+                    assertEquals(control.getBoundingBox(), leaf.getBoundingBox());
+                    assertEquals(leaf.getBoundingBox().minY > -3 + (double) water.height(), leaf.isAlive());
+                    assertEquals(reads + 2, scene.reads.size(), "one cell per leaf tick");
+                }
+                assertFalse(leaf.isAlive());
+            }
         }
     }
 

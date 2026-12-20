@@ -12,8 +12,11 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
+import org.cheesefries.weather.LeafSurface;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
@@ -22,6 +25,8 @@ import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.Remapper;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
@@ -44,12 +49,19 @@ final class ParticleScene implements AutoCloseable {
     private static final String LEVEL = Type.getInternalName(ClientLevel.class);
     private static final Map<Class<?>, Class<?>> COPIES = new HashMap<>();
 
-    record Cell(boolean isAir, boolean isSolid, MapColor color, float height) {
+    record Cell(boolean isAir, boolean isSolid, MapColor color, float height, int snowLayers) {
+        Cell(boolean air, boolean solid, MapColor color, float height) { this(air, solid, color, height, 0); }
         Cell getFluidState() { return this; }
         boolean isEmpty() { return height == 0; }
         boolean is(TagKey<?> water) { return !isEmpty(); }
-        boolean is(Object fluid) { return "WATER".equals(fluid) && !isEmpty(); }
         boolean isSourceOfType(String fluid) { return is(fluid) && isSource(); }
+        boolean is(Object kind) {
+            return "WATER".equals(kind) && !isEmpty() || "SNOW".equals(kind) && snowLayers > 0
+                    || "POWDER_SNOW".equals(kind) && snowLayers == -1;
+        }
+        VoxelShape getShape(BlockGetter level, BlockPos pos) {
+            return Shapes.box(0, 0, 0, 1, snowLayers / 8., 1);
+        }
         boolean isSource() { return height >= .875f; }
         float getHeight(BlockGetter level, BlockPos pos) { return height; }
         Vec3 getFlow(BlockGetter level, BlockPos pos) { return getInstance().flow; }
@@ -112,11 +124,32 @@ final class ParticleScene implements AutoCloseable {
         try (var bytes = type.getResourceAsStream(type.getSimpleName() + ".class")) {
             new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG);
         }
+        var replacements = new HashMap<String, String>();
+        replacements.put(node.name, node.name + "InScene");
+        if (type == LeafSurface.class) replacements.put(node.name, HERE + "LeafSurface");
+        if (type == RiverLeafParticle.class) {
+            // Plain JUnit doesn't weave Mixins. Put the actual tail handler on the copy
+            // so tests can call it with the paired particle's flight, position and count.
+            var mixin = new ClassNode();
+            try (var bytes = type.getResourceAsStream("/org/cheesefries/weather/mixin/RiverLeafMixin.class")) {
+                new ClassReader(bytes).accept(mixin, ClassReader.SKIP_DEBUG);
+            }
+            node.methods.add(mixin.methods.stream().filter(m -> m.name.equals("cheesefries$snowBank"))
+                    .findFirst().orElseThrow());
+            replacements.put(mixin.name, replacements.get(node.name));
+        }
         // Replace null ClientLevel receiver calls with equivalent static fixture queries.
         for (var method : node.methods) for (var insn : method.instructions.toArray()) {
+            // The render-only facing lambda takes a real Camera. Tick tests use a scene
+            // camera and never need the billboard rotation.
+            if (type == RiverLeafParticle.class && method.name.equals("<clinit>")
+                    && insn instanceof InvokeDynamicInsnNode lambda && lambda.name.equals("setRotation"))
+                method.instructions.set(lambda, new InsnNode(Opcodes.ACONST_NULL));
             // Record the actual particle ID sent to the world without class-initializing registries.
             if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC
                     && (field.owner.equals("net/minecraft/world/level/material/Fluids")
+                    || field.owner.equals("net/minecraft/world/level/block/Blocks")
+                    && (field.name.equals("SNOW") || field.name.equals("POWDER_SNOW"))
                     || field.desc.equals("Lnet/minecraft/core/particles/SimpleParticleType;")))
                 method.instructions.set(field, new LdcInsnNode(field.name));
             if (insn instanceof MethodInsnNode call && call.owner.equals(LEVEL)
@@ -127,8 +160,8 @@ final class ParticleScene implements AutoCloseable {
                         .replace("Lnet/minecraft/core/particles/ParticleOptions;", "Ljava/lang/String;");
             }
         }
-        var replacements = new HashMap<String, String>();
-        replacements.put(node.name, node.name + "InScene");
+        if (type == RiverLeafParticle.class || node.name.endsWith("/WindLeafMixin"))
+            replacements.put(Type.getInternalName(LeafSurface.class), Type.getInternalName(copy(LeafSurface.class)));
         if (node.name.equals("org/cheesefries/weather/mixin/WindLeafMixin")) {
             // Give the copied handler a concrete falling leaf with the same constructor.
             node.access &= ~Opcodes.ACC_ABSTRACT;
@@ -141,7 +174,8 @@ final class ParticleScene implements AutoCloseable {
                 "net/minecraft/client/Camera", "net/minecraft/client/player/LocalPlayer",
                 "net/minecraft/client/Options", "net/minecraft/client/OptionInstance",
                 Type.getInternalName(ParticleSettings.class), Type.getInternalName(StormFunnelRenderer.class),
-                "net/minecraft/tags/FluidTags", "org/realisticworldgen/fabric/RiverCurrentRuntime"))
+                "net/minecraft/tags/FluidTags", "org/realisticworldgen/fabric/RiverCurrentRuntime",
+                "org/realisticworldgen/fabric/RiverFlow"))
             replacements.put(ref, HERE);
         for (String ref : List.of("net/minecraft/world/level/block/state/BlockState",
                 "net/minecraft/world/level/material/FluidState"))
