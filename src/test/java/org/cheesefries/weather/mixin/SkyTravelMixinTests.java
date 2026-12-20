@@ -8,6 +8,8 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.realisticworldgen.client.AtmosphereSkyMapping;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class SkyTravelMixinTests {
@@ -33,6 +35,38 @@ class SkyTravelMixinTests {
         }
         assertEquals(4, distances); // visibility, deck, layer, under-deck
         assertEquals(4, weights);   // rain, thunder, tint, under-deck weight
+    }
+
+    @Test void onlyConfirmedClearArrivalsDiscardThePreviousUnderside() throws Exception {
+        var mixin = new SkyTravelMixin() {};
+        var jump = SkyTravelMixin.class.getDeclaredField("cheesefries$jump");
+        var old = SkyTravelMixin.class.getDeclaredField("cheesefries$previousWeight");
+        var weight = SkyTravelMixin.class.getDeclaredField("underWeight");
+        var update = SkyTravelMixin.class.getDeclaredMethod("cheesefries$haze",
+                AtmosphereSkyMapping.Input.class, double.class, double.class, int.class,
+                org.spongepowered.asm.mixin.injection.callback.CallbackInfo.class);
+        for (var f : new java.lang.reflect.Field[]{jump, old, weight}) f.setAccessible(true);
+        update.setAccessible(true);
+        record Arrival(boolean jumped, boolean ready, double darkness, double lowCover, boolean clear) {}
+        for (var arrival : List.of(
+                new Arrival(true, true, 0, 0, true),
+                new Arrival(true, true, .75, .3, true),
+                new Arrival(true, true, .1, 1, true),
+                new Arrival(false, true, 0, 0, false),
+                new Arrival(true, false, 0, 0, false),
+                new Arrival(true, true, .75, 1, false),
+                new Arrival(true, true, .75, Double.NaN, false))) {
+            var input = new AtmosphereSkyMapping.Input(arrival.ready, arrival.darkness, 0,
+                    false, 2048, 0, 0, 0, 84, 256);
+            jump.setBoolean(mixin, arrival.jumped);
+            old.setDouble(mixin, 1);
+            weight.setDouble(mixin, .98);
+            // No mesh yet. A missing underside alone is insufficient to clear a storm.
+            update.invoke(mixin, input, Double.NaN, arrival.lowCover, 0, null);
+            double displayed = weight.getDouble(mixin);
+            if (arrival.clear) assertEquals(0, displayed);
+            else assertTrue(displayed >= .98 && displayed <= 1);
+        }
     }
 
     @Test void arrivingInsideAnotherStormUsesItsDeckWithoutResettingTheSky() throws Exception {

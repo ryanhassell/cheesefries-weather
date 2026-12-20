@@ -92,7 +92,8 @@ final class ParticleScene implements AutoCloseable {
     ParticleScene mainCamera() { return this; }
     boolean isInitialized() { return initialized; }
     Vector3fc forwardVector() { return forward; }
-    Vec3 position() { return Vec3.ZERO; }
+    Vec3 camera = Vec3.ZERO;
+    Vec3 position() { return camera; }
     double getX() { return 0; }
     double getEyeY() { return 0; }
     double getZ() { return 0; }

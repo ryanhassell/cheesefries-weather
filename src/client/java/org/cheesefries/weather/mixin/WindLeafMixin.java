@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.WindLeaf;
+import org.realisticworldgen.client.AirBudget;
 import org.realisticworldgen.client.WeatherVisuals;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(FallingParticle.class)
 abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
     @Unique private WeatherVisuals.Flight cheesefries$flight;
+    @Unique private float cheesefries$fullSize;
 
     protected WindLeafMixin(ClientLevel level, double x, double y, double z, TextureAtlasSprite sprite) {
         super(level, x, y, z, sprite);
@@ -25,6 +27,7 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
 
     @Override public void cheesefries$release(WeatherVisuals.Flight flight) {
         cheesefries$flight = flight;
+        cheesefries$fullSize = quadSize;
         oRoll = roll = flight.roll();
     }
 
@@ -35,6 +38,12 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
         ci.cancel();
         if (removed) return;
         if (lifetime-- <= 0) { remove(); return; }
+        float visible = LeafSurface.cameraFade(x, y, z, 48, 64);
+        if (visible <= 0) { remove(); return; }
+        // The vanilla leaf layer is opaque. Taper only the sprite, keeping the collision
+        // box and flight intact. Always start from the original size on camera return.
+        if (lifetime < 12) visible *= (float) AirBudget.fade(12 - lifetime, 0, 12);
+        quadSize = cheesefries$fullSize * visible;
         xo = x;
         yo = y;
         zo = z;

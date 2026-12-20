@@ -1,11 +1,14 @@
 package org.cheesefries.weather.mixin;
 
 import net.minecraft.client.Minecraft;
+import org.cheesefries.weather.CloudHaze;
 import org.cheesefries.weather.SkyTravel;
 import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.client.AtmosphereView;
+import org.realisticworldgen.client.FogDensityOption;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +21,8 @@ abstract class SkyTravelMixin {
             "step(Lorg/realisticworldgen/client/AtmosphereSkyMapping$Input;DDI)V";
     @Unique private final SkyTravel cheesefries$travel = new SkyTravel();
     @Unique private boolean cheesefries$jump;
+    @Shadow private double underWeight;
+    @Unique private double cheesefries$previousWeight;
 
     @Inject(method = "reset", at = @At("HEAD"))
     private void cheesefries$reset(CallbackInfo ci) {
@@ -27,6 +32,7 @@ abstract class SkyTravelMixin {
     @Inject(method = CHEESEFRIES_STEP, at = @At("HEAD"))
     private void cheesefries$sample(AtmosphereSkyMapping.Input input, double base, double cloud, int color,
                                     CallbackInfo ci) {
+        cheesefries$previousWeight = underWeight;
         cheesefries$jump = false;
         var client = Minecraft.getInstance();
         if (client == null || client.player == null) return;
@@ -35,6 +41,20 @@ abstract class SkyTravelMixin {
         // movement through packet gaps without consuming a jump on a missing sample.
         var now = input.ready() ? AtmosphereView.player() : AtmosphereNow.EMPTY;
         cheesefries$jump = cheesefries$travel.moved(now, player.getX(), player.getEyeY(), player.getZ());
+    }
+
+    @Inject(method = CHEESEFRIES_STEP, at = @At("RETURN"))
+    private void cheesefries$haze(AtmosphereSkyMapping.Input input, double base, double cloud, int color,
+                                  CallbackInfo ci) {
+        // A destination mesh may still be warming up. Clear the old haze only
+        // when the weather sample rules it out even at the closest possible base.
+        if (cheesefries$jump && input.ready() && Double.isFinite(input.skyDarkness())
+                && Double.isFinite(cloud) && AtmosphereSkyMapping.underDeckWeight(0, cloud, input.skyDarkness()) == 0) {
+            underWeight = 0;
+        } else if (underWeight != cheesefries$previousWeight) {
+            underWeight = CloudHaze.limit(cheesefries$previousWeight, underWeight,
+                    input.skyDarkness(), FogDensityOption.density());
+        }
     }
 
     // Keep the paired calculation of each target. Only distances have spans above one.

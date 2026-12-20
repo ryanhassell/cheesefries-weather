@@ -5,6 +5,7 @@ import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.cheesefries.weather.WeatherClient;
@@ -67,6 +68,90 @@ class WindLeafCollisionTests {
         var info = new CallbackInfo("tick", true);
         drift.invoke(leaf, info);
         assertTrue(info.isCancelled());
+    }
+
+    @Test void leavingTheAreaStopsFallbackFlightsBeforeTheirNextWorldRead() throws Exception {
+        try (var scene = new ParticleScene()) {
+            int continued = 0;
+            for (long seed : new long[]{243, 847, 12345, -431}) {
+                var random = new Random(seed);
+                for (int i = 0; i < 8; i++) {
+                    scene.camera = Vec3.ZERO;
+                    client.wind(i % 2 == 0 ? 0 : .9, 0, i % 3 == 0 ? 1 : 0);
+                    var leaf = spawn(8);
+                    client.carry(leaf, random.nextDouble() * Math.TAU);
+                    tick(leaf);
+                    scene.camera = new Vec3(128, 8, 0);
+                    for (int tick = 0; tick < 300 && leaf.isAlive(); tick++) {
+                        tick(leaf);
+                        if (leaf.isAlive()) continued++;
+                    }
+                }
+            }
+            System.out.printf("32 fallback leaves after travel, %d extra ticks and %d extra reads%n",
+                    continued, scene.reads.size() - 32);
+            assertEquals(0, continued);
+            assertEquals(32, scene.reads.size());
+        }
+    }
+
+    @Test void approachingAndReturningRestoreTheOriginalSizeWithoutExtraBlockReads() throws Exception {
+        try (var scene = new ParticleScene()) {
+            var leaf = spawn(8);
+            leaf.size(.05f);
+            client.wind(0, 0, 0);
+            client.carry(leaf, 1);
+            int ticks = 0;
+            for (int distance : new int[]{48, 52, 56, 56, 56, 60, 63, 60, 56, 52, 48, 0}) {
+                var box = leaf.getBoundingBox();
+                scene.camera = new Vec3(box.getCenter().x + distance, box.minY, box.getCenter().z);
+                tick(leaf);
+                assertEquals(++ticks, scene.reads.size());
+                assertEquals(.05 * AirBudget.fade(distance, 48, 64), leaf.getQuadSize(0), 1e-6);
+                for (int frame = 0; frame < 30; frame++)
+                    assertEquals(leaf.getQuadSize(0), leaf.getQuadSize(frame / 30f));
+            }
+            scene.initialized = false;
+            scene.camera = new Vec3(128, 0, 0);
+            tick(leaf);
+            assertTrue(leaf.isAlive());
+            assertEquals(.05f, leaf.getQuadSize(0));
+        }
+    }
+
+    @Test void carriedLeavesTaperBeforeExpiryWithoutChangingTheFlightOrCollisionBox() throws Exception {
+        try (var scene = new ParticleScene()) {
+            for (double speed : new double[]{0, .25, .9}) {
+                client.wind(speed, 0, 0);
+                var leaf = spawn(28);
+                leaf.size(.075f);
+                var control = client.flight(.25);
+                client.carry(leaf, .25);
+                double x = .5, y = 28, z = .5;
+                float size = leaf.getQuadSize(0);
+                for (int i = 1; i <= 300; i++) {
+                    control.step();
+                    x += control.vx();
+                    y += control.vy();
+                    z += control.vz();
+                    tick(leaf);
+                    var box = leaf.getBoundingBox();
+                    assertEquals(x, box.getCenter().x, 1e-6);
+                    assertEquals(y, box.minY, 1e-6);
+                    assertEquals(z, box.getCenter().z, 1e-6);
+                    assertEquals(.075, box.getXsize(), 1e-6);
+                    float next = leaf.getQuadSize(0);
+                    if (i <= 288) assertEquals(.075f, next);
+                    assertTrue(next <= size && size - next <= .01);
+                    size = next;
+                }
+                System.out.printf("Expiry at Y %.3f with %.3f of original size%n", y, size / .075);
+                assertTrue(y > 0);
+                assertEquals(0, size);
+                tick(leaf);
+                assertFalse(leaf.isAlive());
+            }
+        }
     }
 
     @Test void gustsStopAtTheFirstBlockedSideWithoutRemovingFreeSiblings() throws Exception {
