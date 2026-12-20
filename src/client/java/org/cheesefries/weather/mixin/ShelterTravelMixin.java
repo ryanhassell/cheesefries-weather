@@ -12,10 +12,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Air.State.class)
-abstract class ShelterTravelMixin {
+abstract class ShelterTravelMixin implements SkyTravel.Arrival {
     @Shadow private int gate;
     @Unique private final SkyTravel cheesefries$travel = new SkyTravel();
     @Unique private boolean cheesefries$arrival;
+
+    @Override public boolean cheesefries$waterArrival() { return cheesefries$travel.waterArrival(); }
 
     @Inject(method = "beginLevel", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
             target = "Lorg/realisticworldgen/client/Air$State;gate:I"))

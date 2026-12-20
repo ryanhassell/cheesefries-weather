@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Underwater travel within one level · 51
+
+With the camera submerged on both sides of a 128-block move, the paired WaterLight could reuse the old lighting and bed for up to 3 and 19 ticks. Even after supplying clear water, a fully muddy departure still reduced the next 79 ticks of visibility. The first clear tick reached only 11.075 of 96 blocks. In reverse it reached 94.925 instead of 10.
+
+For a covered jump over 64 blocks the addon now requests the regular depth and bed readings together, then starts the two sediment transitions at the destination values. This leaves the grotto packet intact. In the Fabric Knot replay each direction ran both surveys once, with zero stale ticks. The first clear and muddy readings were 96 and 10 blocks, with light factors 1 and .32. Stationary and 64-block controls kept the 79-tick transition. The next ordinary sample still eased after a jump.
+
+The replay invoked the transformed travel callbacks and AirSky.tick with supplied camera coordinates, weather frames and controlled replacements for the two terrain readings. Live terrain and rendering remain untested. SkyTravelTests covers wet and dry endpoints, delayed packet coverage, repeated ticks and level reset. All 198 strict checks passed. The shelter, deck, level-change, immersion, storm switch, tint and rain-fog replays also passed.
+
 ## Immersed camera and rapid seams · 47 and 51
 
 26.3 WaterFogEnvironment reads a default interval of −8 to 96 blocks and scales its end by the camera's water vision. In the paired full-sediment fixture AirWater reduced the end to 10 while retaining the negative start. At a 96-block incoming end, the fog fraction at the eye rose from .07692 to .44444. The addon scales the negative start with the contracted range only in AirSky's immersed-water branch. In Knot the eye fraction stayed .07692, two-block fog was .26154, and the 10-block limit held. Six- and ten-block incoming limits were unchanged. WaterVisibilityTests covers 81 sediment steps at five ranges and bypasses other media. The earlier untransformed test still documents WG's original start.

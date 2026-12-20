@@ -71,6 +71,47 @@ class SkyTravelTests {
         assertFalse(travel.needsSurvey(sample(east, east, .5), state));
     }
 
+    @Test void onlyAnUninterruptedSubmergedJumpRefreshesBothWaterSamples() {
+        var full = window(Topology.BOUNDED, 0, 8);
+        var now = sample(full, full, .5);
+        for (boolean fromWater : new boolean[]{false, true}) {
+            for (boolean toWater : new boolean[]{false, true}) {
+                var travel = new SkyTravel();
+                var state = new Air.State();
+                state.underwater = fromWater;
+                assertFalse(travel.needsSurvey(now, state));
+                state.x = 64;
+                assertFalse(travel.needsSurvey(now, state));
+                assertFalse(travel.waterArrival());
+                state.x += 128;
+                state.underwater = toWater;
+                assertTrue(travel.needsSurvey(now, state));
+                assertEquals(fromWater && toWater, travel.waterArrival());
+                assertFalse(travel.needsSurvey(now, state));
+                assertFalse(travel.waterArrival());
+            }
+        }
+    }
+
+    @Test void waterArrivalWaitsForCoverageAndResetsOnLevelChange() {
+        var travel = new SkyTravel();
+        var full = window(Topology.BOUNDED, 0, 8);
+        var now = sample(full, full, .5);
+        var state = new Air.State();
+        state.underwater = true;
+        travel.needsSurvey(now, state);
+        state.z = 128;
+        assertFalse(travel.needsSurvey(AtmosphereNow.EMPTY, state));
+        assertFalse(travel.waterArrival());
+        assertTrue(travel.needsSurvey(now, state));
+        assertTrue(travel.waterArrival());
+        travel.clear();
+        assertFalse(travel.waterArrival());
+        state.z = 0;
+        assertFalse(travel.needsSurvey(now, state));
+        assertFalse(travel.waterArrival());
+    }
+
     @Test void wrappedSeamDoesNotLookLikeAWorldWidthJump() {
         var travel = new SkyTravel();
         var seam = window(Topology.WRAPPED, 6, 4);

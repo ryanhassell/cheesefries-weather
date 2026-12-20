@@ -3,6 +3,7 @@
   "package": "org.cheesefries.weather.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "AirSkyAccess",
     "AtmosphereSkyAccess",
     "RiverLeafMixin",
     "ShelterTravelMixin",
@@ -10,6 +11,7 @@
     "StormFogMixin",
     "StormTransitionMixin",
     "UnderwaterFogMixin",
+    "WaterTravelMixin",
     "WindLeafMixin",
     "WindSurveyMixin"
   ],
