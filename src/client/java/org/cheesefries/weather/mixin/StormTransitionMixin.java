@@ -40,4 +40,15 @@ abstract class StormTransitionMixin {
         double total = Math.max(eventObscurity, eventSand + eventBlizzard);
         return total > eventSand ? (float) (amount * eventSand / total) : amount;
     }
+
+    // SandstormFogPolicy.apply already colors the fog with the same DustWallLook
+    // tan. Keep the separate dust-only path and any excess beyond the sand signal.
+    @ModifyArg(method = "applyUnscaled", index = 1,
+            slice = @Slice(from = @At(value = "INVOKE", target =
+                    "Lorg/realisticworldgen/client/AirSky;applyEventFog(Lnet/minecraft/client/renderer/fog/FogData;DDD)V")),
+            at = @At(value = "INVOKE", target =
+                    "Lorg/realisticworldgen/client/SandstormFogPolicy;tint(Lnet/minecraft/client/renderer/fog/FogData;D)V"))
+    private static double cheesefries$remainingDust(double dust) {
+        return eventObscurity > .001 && eventSand > .001 ? Math.max(0, dust - eventSand) : dust;
+    }
 }

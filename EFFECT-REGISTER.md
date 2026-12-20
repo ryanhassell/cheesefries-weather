@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Repeated dust tint · 52
+
+SandstormFogPolicy.apply already applies DustWallLook's tan. AirSky repeated it after a separate storm-color adjustment. The addon subtracts the sand contribution only from that final dust pass. Standalone dust, the storm-color adjustment, blizzard tint, alpha and visibility limits remain intact.
+
+In the paired Knot fixture at .88 sand strength, black and white input fog retained .0332 of their original channel difference before and .1192 afterward. The environmental end remained 10.170. At .5 strength the retained difference went from .2350 to .3982. Five sampled blizzard strengths were unchanged. The full two-way storm switch still peaked at three RGB levels per tick. StormTransitionTests checks six sand strengths and standalone dust. All 194 strict checks passed. These are input color comparisons without lighting or GPU rendering.
+
 ## Snow and sand handovers · 50, 52 and 57
 
 The paired AirSky chose sand as soon as its eased strength exceeded .001, even if the active blizzard was still dense. With a 256-block camera range, switching strength-one events at 22 m/s raised the environmental end from 14.883 to 571.259 in one tick. Switching the other way reached 778.233 before falling to 14.883. CloudFog.apply on a white test cloud at 96 blocks jumped by 62 RGB levels.

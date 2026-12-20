@@ -84,4 +84,35 @@ class StormTransitionTests {
         assertEquals(4, fog.skyEnd);
         assertEquals(3, fog.cloudEnd);
     }
+
+    @Test void sandColorsTheSceneOnceAndStandaloneDustIsRetained() throws Exception {
+        var mixin = Class.forName("org.cheesefries.weather.mixin.StormTransitionMixin");
+        var tail = mixin.getDeclaredMethod("cheesefries$remainingDust", double.class);
+        tail.setAccessible(true);
+        var sand = mixin.getDeclaredField("eventSand");
+        var obscurity = mixin.getDeclaredField("eventObscurity");
+        sand.setAccessible(true);
+        obscurity.setAccessible(true);
+        try {
+            for (double amount : new double[]{.0125, .25, .5, .75, .88, 1}) {
+                sand.setDouble(null, amount);
+                obscurity.setDouble(null, amount);
+                var fog = scene();
+                var separate = scene();
+                SandstormFogPolicy.apply(fog, amount);
+                SandstormFogPolicy.tint(separate, amount);
+                assertEquals(separate.color, fog.color, "paired policy already adds the wall tint");
+                var once = FogDensity.Snapshot.of(fog);
+                SandstormFogPolicy.tint(fog, (double) tail.invoke(null, amount));
+                assertEquals(once, FogDensity.Snapshot.of(fog));
+                sand.setDouble(null, 0);
+                assertEquals(amount, (double) tail.invoke(null, amount));
+                obscurity.setDouble(null, 0);
+                assertEquals(amount, (double) tail.invoke(null, amount));
+            }
+        } finally {
+            sand.setDouble(null, 0);
+            obscurity.setDouble(null, 0);
+        }
+    }
 }
