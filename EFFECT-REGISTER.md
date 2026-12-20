@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Local precipitation grid · 38 and 60
+
+In 26.3, `WeatherEffectRenderer` normalizes a zero direction for the camera block. A recording vertex buffer saw four non-finite vertices per full grid. At x = −.001 → +.001, z = .5, y = 80 the incoming row also appeared at 127/255 opacity. Weather now skips that invisible quad before sizing the buffers and feathers the camera and outer boundaries. The interior keeps its original intensity. No extra world reads or frame history. The guard uses WG's atmosphere mode and leaves the vanilla fallback unchanged.
+
+All 215 strict checks passed. `PrecipitationEdgeTests` covers signed chunk seams, diagonal travel, missing corners and stationary intensities. A separate local Fabric Knot probe paired WG's `LocalPrecipitationMixin` and Weather's hook on the actual 26.3 `prepareInstances`. The fixture supplied CPU-only terrain and light reads to extraction, called WG's column and splash passes and skipped device setup and upload. Across radii 3–10, full grids emitted 48–440 finite quads. Maximum packed alpha change at the seam was 1/255. Interleaving missing quadrants, an empty grid, wind and reload left surviving colors unchanged and restored the original grid. Turning off the guard reproduced 127 and four invalid vertices. These are buffer checks, with no claim about rasterized pixels, snow impacts or loaded-world timing.
+
 ## Trace rain below the canopy · 62
 
 Starting dry with a .12 camera sample, the paired CameraRain kept visible rain off. AfterRain nevertheless fed .07368 displayed intensity to CanopyInterception, which produced .058947 throughfall under full cover for all 120 ticks. Its survey clock advanced on every tick despite an empty canopy. Weather now reuses the existing landing-rain decision for incoming canopy water and the final dry survey check. It leaves the stored water, recent heavy rain, dawn mist and model inputs alone.
