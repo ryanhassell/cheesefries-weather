@@ -1,10 +1,14 @@
 package org.cheesefries.weather;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.fog.FogData;
+import org.cheesefries.weather.mixin.AtmosphereSkyAccess;
+import org.realisticworldgen.client.AirSky;
 import org.realisticworldgen.client.AtmosphereSkyMapping;
+import org.realisticworldgen.client.CloudFog;
 import org.realisticworldgen.client.FogDensity;
 import org.realisticworldgen.client.FogDensityOption;
 import org.realisticworldgen.client.WeatherVisuals;
@@ -14,7 +18,21 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
     private static final double SEA_BANK = .63;
     private double windX, windZ, wet, gale;
 
-    @Override public void onInitializeClient() { WeatherVisuals.install(this); }
+    @Override public void onInitializeClient() {
+        WeatherVisuals.install(this);
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(levelChange(AtmosphereSkyAccess::cheesefries$forgetSky));
+    }
+
+    ClientLevelEvents.AfterClientLevelChange levelChange(Runnable resetSky) {
+        // The first frame can precede the first destination tick. Keep smoothing within
+        // a level, but never carry a storm, captured horizon or gust into a new one.
+        return (minecraft, level) -> {
+            resetSky.run();
+            AirSky.forget();
+            CloudFog.capture(null);
+            wind(0, 0, 0);
+        };
+    }
 
     @Override public int foamBand(int packed, int x, int z) {
         if ((packed & 0xc0) == 0 || (packed & 63) < 30) return 0;

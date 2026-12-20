@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## E13 level transitions · 50, 52, 53, 57 and 58
+
+The paired 26.3 PlanetClient level-change callback cleared rivers and local wind but retained the captured horizon and sky smoother. The next Air.State cleared local fog. It still left 49 of 60 clear ticks with shortened visibility in a storm-to-clear replay. The first clear tick had an environmental end of 62.567 blocks against a baseline of 1,024. The eight-block sand limit was still present before that tick.
+
+Weather now runs the generator's sky and rain column reset on Fabric's client level-change event, clears AirSky and CloudFog and drops the addon's gust. LevelTransitionTests holds the storm for 20 render calls without ticking, crosses the boundary, checks all 60 clear ticks and builds a fresh storm. A second test checks a 10-block underwater restriction returns to the incoming 64 before the destination tick. All 175 isolated strict checks passed on the cached WG E5 jar with E6–E9 classes. A separate Fabric Loader 0.19.5 Knot replay transformed the actual invoker, installed the addon and dispatched the event after the paired callback. It cleared the captured horizon, bank, deck and shedding and produced zero stale ticks.
+
+This covers level replacement with the addon installed. A position packet within an existing level does not fire that event. Repeated frames model a pause. Client resource reloads and rendered dimension changes remain unverified.
+
 ## E12 follow-up on 50 and 52
 
 Minecraft 26.3 moves the open-air fog start behind the camera during rain. A negative start of −160 blocks and an end of 768 yield 17.24% fog at the eye. Holding the start fixed while shortening the end increased that near opacity and could obscure nearby water and terrain. WeatherClient now preserves the incoming ratio between negative start and end. It uses WG's FogDensityOption and FogDensity.end so the 0–200% slider still controls the horizon. Positive starts, underwater fog, already short restrictions and precipitation rates are unchanged.

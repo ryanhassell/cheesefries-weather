@@ -3,6 +3,7 @@
   "package": "org.cheesefries.weather.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "AtmosphereSkyAccess",
     "WindLeafMixin"
   ],
   "injectors": {
