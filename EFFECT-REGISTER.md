@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## E10 follow-up on 50 and 57
+
+The Weather addon now keeps the fog start and end apart through a cloud transition. The 26.3 headless test pairs the actual smoother and density slider with a clear → deck → clear path at 2–32 chunks, at 0.5×, 1×, 1.5× and 2×. Over 124 combinations, the worst one-tick change relative to the longer distance fell from 23.76% to 16.96% for terrain inside render range and from 22.93% to 17.12% for the cloud fog distance. A positive fog start of 320 with an end of 1024 used to collapse to a hard edge for 16 ticks at 2×. It retained a transition throughout the new run. The default start of zero stays zero.
+
+The largest step in the separate cloud whiteout weight rose from .1575 to .1715 at the worst settings across the runs. The new maximum occurs at two chunks and 1.5×. The two-chunk visibility input can still move the raw terrain fog end 22.1% beyond the visible range at 2×. The test checks that such steps occur outside terrain range and match a visibility-only control. Verify the short-view transition visually. These tests cover the fog signals and shader weight, leaving actual mesh streaming, camera travel and rendered pixels unverified.
+
 ## E4 decisions for the 112 entries
 
 The [visual route](VISUAL-CHECKS.md) separates the highest-impact tests. All screen results are pending. Each register number appears once in this triage. A redesign applies to the named caller or behavior only.

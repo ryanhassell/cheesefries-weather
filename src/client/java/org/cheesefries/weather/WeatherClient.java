@@ -51,7 +51,10 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
         double far = fog.environmentalEnd;
         if (!Double.isFinite(range) || range <= 0 || !(far > 0) || !Double.isFinite(far)) return;
         double layer = Math.max(SEA_BANK * unit(sea), .48 * unit(ground));
-        double density = smooth(Math.max(layer, unit(cloud)));
+        // A thin deck must not pull the terrain in as fast as it tints the sky. Smoothstep
+        // applies nearly three times the optical depth of a quadratic at the outer edge.
+        double deck = unit(cloud);
+        double density = Math.max(smooth(layer), deck * deck);
         // The WG smoother rebases visibility over [minimum, range], not [0, range].
         // A saturated reading must mean the same thing after a render-distance change.
         double minimum = AtmosphereSkyMapping.visibilityEnd(0, range);
@@ -71,13 +74,27 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
         // much farther away, so that a trace of mist cannot snap distant terrain or clouds.
         double depth = Math.min(far, Math.max(48, 1 / (1 / far + density / 64)));
         fog.environmentalEnd = (float) depth;
-        fog.environmentalStart = Math.min(fog.environmentalStart, (float) (depth * (1 - .76 * density)));
+        // Keep the incoming fade width in proportion. A fixed start can meet the end
+        // after the density slider is applied, turning a moving bank into a hard wall.
+        if (fog.environmentalStart > 0) {
+            fog.environmentalStart = (float) (depth * Math.min(fog.environmentalStart / far, 1 - .76 * density));
+        }
         double pull = Math.max(0, range - depth);
-        fog.skyEnd = shorten(fog.skyEnd, range - .72 * pull, density);
-        fog.cloudEnd = shorten(fog.cloudEnd, range - .55 * pull, density);
+        double cover = smooth(deck);
+        double shade = Math.max(cover, density);
+        fog.skyEnd = shorten(fog.skyEnd, range - .72 * pull, shade);
+        double target = range - .55 * pull;
+        // The cloud range can be much longer than terrain range. Blend the square roots
+        // to keep the last few steps from consuming the remaining horizon all at once.
+        float horizon = fog.cloudEnd;
+        fog.cloudEnd = shorten(horizon, target, density);
+        if (cover > 0 && target < horizon && Float.isFinite(horizon)) {
+            double fraction = 1 + cover * (Math.sqrt(target / horizon) - 1);
+            fog.cloudEnd = Math.min(fog.cloudEnd, (float) (horizon * fraction * fraction));
+        }
         // Keep the local sky's luminance and time of day. A night fog never glows white.
         float l = .213f * fog.color.x + .715f * fog.color.y + .072f * fog.color.z;
-        float mix = (float)(density * .24);
+        float mix = (float)(shade * .24);
         fog.color.set(fog.color.x + (l - fog.color.x) * mix,
                 fog.color.y + (l - fog.color.y) * mix, fog.color.z + (l - fog.color.z) * mix, fog.color.w);
     }
