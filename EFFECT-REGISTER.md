@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Near-camera storm fog · 50 and 52
+
+AirSky applies event fog after the addon mist hook. In the 26.3 paired replay, rain with a −160 start and 768 end retained that start through a full sand or snow event. This raised the linear fog fraction at the eye from .17241 to .95238 or .94118. StormFogMixin preserves the incoming near fraction using the final slider-adjusted distance. It only moves a negative start toward zero when the end contracts under an obscurity signal.
+
+An isolated Knot replay through AirSky.apply passed all 30 combinations of deck, event kind and event strength. The full sand and snow events retained their respective eight- and ten-block horizons. At two blocks the fog fractions were .37931 and .33793. StormFogTests exercised 3,690 combinations across 41 slider settings and checked pre-existing short limits. All 187 isolated strict checks passed. These are fog equations with supplied storm readings, not measurements of storm frequency or rendered pixels.
+
 ## Snow, walls and flowing water · 53
 
 The 26.3 SnowLayerBlock renders one layer above its collision shape. Powder snow supplies no collision for a falling particle. All 288 addon leaves were still flying below the visible surface on first contact across seeds 243, 847, 12345 and −431, eight snow depths and powder snow. WindLeafMixin now reads the block once and checks its snow shape or fluid height. Zero of the 288 kept flying after contact. Only leaves carrying a Weather flight use this path.
