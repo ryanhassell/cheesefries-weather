@@ -26,6 +26,39 @@ class CloudWindowTests {
         field.set(hooks, value);
     }
 
+    private static long key(int x, int z) {
+        return ((long) x << 32) | (z & 0xffff_ffffL);
+    }
+
+    @Test void growingCumulusKeepsOneHistoryAcrossBothSeams() throws Exception {
+        var node = method(CloudWindowMixin.class, "cheesefries$nodeKey", long.class);
+        bind("cacheWrapped", true);
+        // A standard world and a custom width, including a non-power-of-two lattice.
+        for (int count : new int[]{256, 1024, 4096, 16384, 257}) {
+            bind("wrapBuf", new double[]{count * AtmosphereCloudSource.LATTICE, 16384});
+            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) {
+                int x = count / 2 + a * count, z = -128 + b * 256;
+                assertEquals(key(count / 2, 128), node.invoke(hooks, key(x, z)));
+                assertEquals(key(count / 2 - 1, 129), node.invoke(hooks, key(x - 1, z + 1)));
+                assertEquals(key(count - 1, 0), node.invoke(hooks, key(a * count - 1, b * 256)));
+            }
+        }
+    }
+
+    @Test void unrelatedOrMisalignedNodesStaySeparate() throws Exception {
+        var node = method(CloudWindowMixin.class, "cheesefries$nodeKey", long.class);
+        long original = key(-128, -129);
+        bind("wrapBuf", new double[]{16384, 16384});
+        assertEquals(original, node.invoke(hooks, original));
+        bind("cacheWrapped", true);
+        for (double period : new double[]{0, -64, Double.NaN, Double.POSITIVE_INFINITY, 16400}) {
+            bind("wrapBuf", new double[]{period, period});
+            assertEquals(original, node.invoke(hooks, original));
+            bind("wrapBuf", new double[]{period, 16384});
+            assertEquals(key(-128, 127), node.invoke(hooks, original));
+        }
+    }
+
     @Test void everyCopyUsesTheOriginalWindowAndItsTwoCellBlend() throws Exception {
         var x = method(CloudWindowMixin.class, "cheesefries$windowX", double.class);
         var z = method(CloudWindowMixin.class, "cheesefries$windowZ", double.class);

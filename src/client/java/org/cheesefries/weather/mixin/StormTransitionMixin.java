@@ -24,6 +24,14 @@ abstract class StormTransitionMixin {
     @Shadow private static double eventBlizzard;
     @Shadow private static double eventObscurity;
 
+    // WG assigns the stronger of blowing snow and dust to sand whenever a wall
+    // contributes at all. A trace at the edge can then give sand half the
+    // fog blend. Bound its weight by the already smoothed dust reading.
+    @Inject(method = "tickEventFog", at = @At("RETURN"))
+    private static void cheesefries$wallShare(CallbackInfo ci) {
+        eventSand = Math.min(eventSand, AirSky.eventDust());
+    }
+
     // The front tracker can see an old window's clamped storm during travel.
     // Gate only its local cast before WG combines it with distant storm cues
     // and eases the result. Snow and dust have their own event packets.

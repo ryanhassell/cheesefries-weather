@@ -112,6 +112,44 @@ class StormTransitionTests {
         }
     }
 
+    @Test void traceDustAtTheWallEdgeCannotBorrowBlizzardStrength() throws Exception {
+        var mixin = Class.forName("org.cheesefries.weather.mixin.StormTransitionMixin");
+        var hook = mixin.getDeclaredMethod("cheesefries$wallShare",
+                org.spongepowered.asm.mixin.injection.callback.CallbackInfo.class);
+        var shadow = mixin.getDeclaredField("eventSand");
+        hook.setAccessible(true);
+        shadow.setAccessible(true);
+        var sand = field("eventSand");
+        var snow = new WeatherEventState(BLIZZARD, .5f, 0, false, 25);
+        var clearOfWall = scene();
+        AirSky.applyEventFog(clearOfWall, .5, 0, .5);
+        try {
+            for (double distance : new double[]{160, 159.875, 80, 0}) {
+                AirSky.forget();
+                SandLook.set(new SandLook.Wall(-distance, 0, -distance, 0, 1, 0, 63, 1, .84f, .68f, .46f),
+                        distance);
+                for (int tick = 0; tick < 90; tick++) {
+                    AirSky.tickEventFog(snow, false, false, true);
+                    // Apply the return hook to the paired smoother's field without a Mixin loader.
+                    shadow.setDouble(null, sand.getDouble(null));
+                    hook.invoke(null, new Object[]{null});
+                    sand.setDouble(null, shadow.getDouble(null));
+                    assertEquals(AirSky.eventDust(), sand.getDouble(null), 1e-8);
+                }
+                double dust = sand.getDouble(null);
+                assertEquals(DustWallLook.fogShare(distance), dust, 1e-8);
+                var fog = scene();
+                if (dust > .001) StormTransition.blend(fog, Math.max(.5, dust), dust, .5, AirSky::applyEventFog);
+                else AirSky.applyEventFog(fog, .5, dust, .5);
+                if (distance > 159) assertEquals(clearOfWall.environmentalEnd, fog.environmentalEnd);
+                else assertTrue(fog.environmentalEnd < clearOfWall.environmentalEnd);
+            }
+        } finally {
+            shadow.setDouble(null, 0);
+            AirSky.forget();
+        }
+    }
+
     @Test void snowAndSandHandoversKeepTheHorizonBetweenTheirOwnLimits() throws Exception {
         var strength = field("eventObscurity");
         var sand = field("eventSand");

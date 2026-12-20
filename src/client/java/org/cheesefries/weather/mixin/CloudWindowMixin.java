@@ -27,6 +27,26 @@ abstract class CloudWindowMixin {
         return cacheWrapped ? cheesefries$nearest(z, ext[1], ext[3], wrapBuf[1]) : z;
     }
 
+    // A growing or clearing cumulus must keep its history across a wrap. Change
+    // only the packed map key after the two long node indices, leaving the
+    // coordinates used for sampling, drift and the exact-node fast path intact.
+    @ModifyVariable(method = "node", at = @At("STORE"), ordinal = 2, require = 1, allow = 1)
+    private long cheesefries$nodeKey(long key) {
+        if (!cacheWrapped) return key;
+        int x = cheesefries$nodeIndex((int) (key >> 32), wrapBuf[0]);
+        int z = cheesefries$nodeIndex((int) key, wrapBuf[1]);
+        return ((long) x << 32) | (z & 0xffff_ffffL);
+    }
+
+    @Unique
+    private static int cheesefries$nodeIndex(int index, double period) {
+        double count = period / AtmosphereCloudSource.LATTICE;
+        int n = (int) count;
+        // Custom map widths can end partway through a cell. Never merge distinct nodes.
+        if (n <= 0 || n != count) return index;
+        return (n & (n - 1)) == 0 ? index & (n - 1) : Math.floorMod(index, n);
+    }
+
     @Unique
     private static double cheesefries$nearest(double coordinate, double start, double end, double period) {
         double delta = coordinate - (start + end) * .5;

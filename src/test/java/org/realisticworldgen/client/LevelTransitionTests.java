@@ -143,4 +143,35 @@ class LevelTransitionTests {
         AirSky.apply(fog, FogType.WATER);
         assertEquals(64, fog.environmentalEnd);
     }
+
+    @Test void replacementCameraRestartsBothWaterSurveysWithoutALevelChange() throws Exception {
+        var state = new Air.State();
+        var level = new Object();
+        field(WaterLight.class, "under").setBoolean(null, true);
+        field(WaterLight.class, "bedGate").setInt(null, 20);
+        field(WaterLight.class, "depthGate").setInt(null, 4);
+        field(AirSky.class, "murk").setDouble(null, 1);
+        var fog = new FogData();
+        fog.environmentalEnd = fog.skyEnd = fog.cloudEnd = 96;
+        AirSky.apply(fog, FogType.WATER);
+        CloudFog.capture(fog);
+        // Same world, increasing tick. WG's level check alone retains the old view.
+        state.time++;
+        state.beginLevel(level, level);
+        assertEquals(10, CloudFog.environmentalEnd());
+        assertTrue(WaterLight.under());
+
+        var reset = WeatherClient.class.getDeclaredMethod("resetCamera", Runnable.class);
+        reset.setAccessible(true);
+        reset.invoke(client, (Runnable) AtmosphereSky::forget);
+        assertEquals(0, field(WaterLight.class, "bedGate").getInt(null));
+        assertEquals(0, field(WaterLight.class, "depthGate").getInt(null));
+        assertEquals(Double.POSITIVE_INFINITY, CloudFog.environmentalEnd());
+        assertFalse(WaterLight.under());
+        assertEquals(0, sky.cloudShare());
+        assertEquals(0, client.shedding(20));
+        fog.environmentalEnd = fog.skyEnd = fog.cloudEnd = 96;
+        AirSky.apply(fog, FogType.WATER);
+        assertEquals(96, fog.environmentalEnd);
+    }
 }

@@ -1,9 +1,11 @@
 package org.cheesefries.weather;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.fog.FogData;
 import org.cheesefries.weather.mixin.AtmosphereSkyAccess;
 import org.cheesefries.weather.mixin.LeafDriftAccess;
@@ -22,18 +24,24 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
 
     @Override public void onInitializeClient() {
         WeatherVisuals.install(this);
-        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(levelChange(AtmosphereSkyAccess::cheesefries$forgetSky));
+        Runnable resetSky = AtmosphereSkyAccess::cheesefries$forgetSky;
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(levelChange(resetSky));
+        // Same-dimension respawn adds a replacement player without calling setLevel.
+        // Clear the old view before the first frame, even with no intervening dry tick.
+        ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof LocalPlayer) resetCamera(resetSky);
+        });
     }
 
     ClientLevelEvents.AfterClientLevelChange levelChange(Runnable resetSky) {
-        // The first frame can precede the first destination tick. Keep smoothing within
-        // a level, but never carry a storm, captured horizon or gust into a new one.
-        return (minecraft, level) -> {
-            resetSky.run();
-            AirSky.forget();
-            CloudFog.capture(null);
-            wind(0, 0, 0);
-        };
+        return (minecraft, level) -> resetCamera(resetSky);
+    }
+
+    private void resetCamera(Runnable resetSky) {
+        resetSky.run();
+        AirSky.forget();
+        CloudFog.capture(null);
+        wind(0, 0, 0);
     }
 
     @Override public int foamBand(int packed, int x, int z) {
