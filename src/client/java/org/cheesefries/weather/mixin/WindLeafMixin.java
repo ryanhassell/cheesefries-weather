@@ -43,8 +43,15 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
         xd = flight.vx();
         yd = flight.vy();
         zd = flight.vz();
-        move(xd, yd, zd);
-        if (onGround) { remove(); return; }
+        double dx = xd, dz = zd;
+        move(dx, yd, dz);
+        // Particle.move zeroes a blocked axis. End the flight before the next gust
+        // can push the sprite back into the wall. Ignore sub-epsilon shape rounding
+        // and components that were already zero in open air.
+        if (onGround || Math.abs(dx - xd) > 1e-7 || Math.abs(dz - zd) > 1e-7) {
+            remove();
+            return;
+        }
         // Routed leaves use RiverLeafParticle instead. End fallback flights at the real fluid surface,
         // including shallow flowing cells, without killing them in the air above a source.
         var pos = BlockPos.containing(x, y, z);

@@ -36,7 +36,7 @@ import java.util.function.Function;
  * Run a copy of a WG particle against a small block column, camera and emitter sink.
  * Redirect scene queries in memory without registry bootstrap, a real world or GL.
  * Constructors, lookup loops, color math, tick and removal come from the dependency jar.
- * Particles are in free flight (no collision resolution).
+ * Particles are in free flight except for the wind leaf's supplied collision shapes.
  */
 final class ParticleScene implements AutoCloseable {
     private static final ThreadLocal<ParticleScene> ACTIVE = new ThreadLocal<>();
@@ -128,6 +128,12 @@ final class ParticleScene implements AutoCloseable {
         }
         var replacements = new HashMap<String, String>();
         replacements.put(node.name, node.name + "InScene");
+        if (node.name.equals("org/cheesefries/weather/mixin/WindLeafMixin")) {
+            // Give the copied handler a concrete falling leaf with the same constructor.
+            node.access &= ~Opcodes.ACC_ABSTRACT;
+            replacements.put(node.name, HERE + "WindLeaf");
+            replacements.put(node.superName, Type.getInternalName(WindLeafCollisionTests.Leaf.class));
+        }
         if (type == VentSmokeParticle.class)
             replacements.put(Type.getInternalName(VentShimmerParticle.class), Type.getInternalName(copy(VentShimmerParticle.class)));
         for (String ref : List.of("net/minecraft/client/Minecraft", "net/minecraft/client/renderer/GameRenderer",

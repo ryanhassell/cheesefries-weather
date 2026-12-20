@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## E11 follow-up on 53
+
+Carried fallback leaves now stop on the first blocked horizontal move, as they already did on landing. Minecraft 26.3 clears the blocked velocity in Particle.move. Previously WindLeafMixin overwrote it on each following tick. Near-zero rounding, motion parallel to the wall, ordinary drops, fluid height checks and WG river routing retain their own handling.
+
+WindLeafCollisionTests runs the copied handler with Minecraft collision shapes and the 26.3 blocked-axis response. Four trajectory seeds (243, 847, 12345 and −431), four wall directions, wet and dry air, two leaf sizes and 5–20 m/s winds gave 512 matched pairs. Before the change all 512 leaves kept flying against the wall through 8,192 more contacts in the next 16 ticks. Afterward none did. Unobstructed siblings stayed airborne. The boxes never crossed the solid wall in either run. This proves repeated side impacts, leaving visual overlap at a corner and the separately routed river particle unverified in play. These are trajectory seeds in isolated fixtures. No game world was generated. The strict headless suite passed 169/169 checks.
+
 ## E10 follow-up on 50 and 57
 
 The Weather addon now keeps the fog start and end apart through a cloud transition. The 26.3 headless test pairs the actual smoother and density slider with a clear → deck → clear path at 2–32 chunks, at 0.5×, 1×, 1.5× and 2×. Over 124 combinations, the worst one-tick change relative to the longer distance fell from 23.76% to 16.96% for terrain inside render range and from 22.93% to 17.12% for the cloud fog distance. A positive fog start of 320 with an end of 1024 used to collapse to a hard edge for 16 ticks at 2×. It retained a transition throughout the new run. The default start of zero stays zero.
