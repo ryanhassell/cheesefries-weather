@@ -6,6 +6,12 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Immersed camera and rapid seams · 47 and 51
+
+26.3 WaterFogEnvironment reads a default interval of −8 to 96 blocks and scales its end by the camera's water vision. In the paired full-sediment fixture AirWater reduced the end to 10 while retaining the negative start. At a 96-block incoming end, the fog fraction at the eye rose from .07692 to .44444. The addon scales the negative start with the contracted range only in AirSky's immersed-water branch. In Knot the eye fraction stayed .07692, two-block fog was .26154, and the 10-block limit held. Six- and ten-block incoming limits were unchanged. WaterVisibilityTests covers 81 sediment steps at five ranges and bypasses other media. The earlier untransformed test still documents WG's original start.
+
+Moving a flat, fully breaking reach by a chunk or moving the camera .002 blocks across its seam changed zero of 2,048 sampled Core surf alphas at X = −512, 0, 512 and 32,768. The mean absolute change in Weather tint band was 1.263 across chunk seams versus 1.277 inside chunks across 16,384 edges each. SurfLook alone still returned nonzero alpha below the surface. The upward-facing geometry and default back-face culling mean this is insufficient evidence of visible whitening from below. No overlay or river logic changed. All 196 isolated strict checks passed. No rendered comparison is claimed.
+
 ## Repeated dust tint · 52
 
 SandstormFogPolicy.apply already applies DustWallLook's tan. AirSky repeated it after a separate storm-color adjustment. The addon subtracts the sand contribution only from that final dust pass. Standalone dust, the storm-color adjustment, blizzard tint, alpha and visibility limits remain intact.

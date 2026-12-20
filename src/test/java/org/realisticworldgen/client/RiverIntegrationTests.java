@@ -91,16 +91,40 @@ class RiverIntegrationTests {
         }
     }
 
-    @Test void separateCoreOverlayDependsOnBreakingWaterNotSpeedAlone() {
+    private static SurfField flatReach(int originX) {
         // Inland, sunless, no ocean waves. Fix a fast flow, then inject broken water into the
         // same synthetic field to isolate the overlay drawn after the fluid mesh.
         var field = SurfField.build(new SurfSampler() {
             public int waterTop(int x, int z) { return 78; }
             public int floorTop(int x, int z) { return 74; }
             public int flags(int x, int z) { return 0; }
-        }, -32, -32, 64, 63, 1, 0, 0);
+        }, originX, -32, 64, 63, 1, 0, 0);
         Arrays.fill(field.flowX, 1);
         Arrays.fill(field.speed, 6);
+        return field;
+    }
+
+    @Test void aCameraAndFieldCrossingTheChunkSeamKeepTheSameRapidHighlights() {
+        var spot = new SurfLook.Spot();
+        for (int boundary : new int[]{-512, 0, 512, 32768}) {
+            var old = flatReach(boundary - 32);
+            var next = flatReach(boundary - 16);
+            Arrays.fill(old.broken, 1);
+            Arrays.fill(next.broken, 1);
+            var before = new SurfView().at(4).eye(boundary - .001, 82, 0).distance(96);
+            var after = new SurfView().at(4).eye(boundary + .001, 82, 0).distance(96);
+            for (int x = boundary - 8; x < boundary + 8; x++) {
+                for (int z = -16; z < 16; z++) {
+                    int alpha = SurfLook.surf(old, null, spot, before, x, z, 1) >>> 24;
+                    assertEquals(alpha, SurfLook.surf(next, null, spot, before, x, z, 1) >>> 24);
+                    assertEquals(alpha, SurfLook.surf(next, null, spot, after, x, z, 1) >>> 24);
+                }
+            }
+        }
+    }
+
+    @Test void separateCoreOverlayDependsOnBreakingWaterNotSpeedAlone() {
+        var field = flatReach(-32);
         var view = new SurfView().at(4).eye(0, 82, 0).distance(96);
         var spot = new SurfLook.Spot();
         for (float broken : new float[]{0, .5f, 1}) {

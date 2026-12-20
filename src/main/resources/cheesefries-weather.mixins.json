@@ -9,6 +9,7 @@
     "SkyTravelMixin",
     "StormFogMixin",
     "StormTransitionMixin",
+    "UnderwaterFogMixin",
     "WindLeafMixin",
     "WindSurveyMixin"
   ],
