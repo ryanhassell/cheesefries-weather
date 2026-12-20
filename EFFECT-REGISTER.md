@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Trace rain below the canopy · 62
+
+Starting dry with a .12 camera sample, the paired CameraRain kept visible rain off. AfterRain nevertheless fed .07368 displayed intensity to CanopyInterception, which produced .058947 throughfall under full cover for all 120 ticks. Its survey clock advanced on every tick despite an empty canopy. Weather now reuses the existing landing-rain decision for incoming canopy water and the final dry survey check. It leaves the stored water, recent heavy rain, dawn mist and model inputs alone.
+
+Fabric Knot replayed AfterRain.want under eight conditions with supplied cover and fresh weather samples. Hidden trace rain produced zero throughfall and zero survey countdown steps after the fix. An existing shower tapering to .12, visible rain, lightning, freezing rain, small hail and a previously wet canopy all retained their original output for 120 ticks each. The stored-water case fell from .55 to .4407 storage. The survey timer was held above its deadline to count decrements without terrain reads. The result measures eligibility, not actual particles or audible drops.
+
+In separate controls, 512 quarter-block crossings of a wrapped 1,024-block weather window retained active .12 drizzle after .8 rain and cleared on the first zero sample. Both axes, 64 positions each and seeds 243, 847, 12345 and −431 were used. The seeded texture test used the same normalized coordinates on a 32,768-block wrap so individual texture cells varied. Equivalent coordinates matched to nine decimals, with a maximum eight-block step of .000958. This is a controlled wet-to-dry transition. Rain generation, ordinary storm frequency and windward versus leeward climate remain outside the measurement. All 211 isolated strict checks passed.
+
 ## Fast graphics and changing cloud distance · 57 and 58
 
 CloudTransitionTests ran a 260-frame control with an active Soft Volumetric deck, two Fast Graphics requests, an intervening cancellation and a pending replacement held past two seconds. The 26.3 style switch kept its original backend until the replacement reported ready and closed the original once. Across 43 distances sampled at quarter-block crossings, the largest opacity change during 24 → 4 → 24 chunks was .09201 per 50 ms. All 210 strict checks passed at this stage. The backend readiness was scripted, so live mesh holes, uploads and shader draws remain unverified. No graphics changes were made.

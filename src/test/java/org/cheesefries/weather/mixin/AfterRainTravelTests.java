@@ -3,6 +3,7 @@ package org.cheesefries.weather.mixin;
 import org.junit.jupiter.api.Test;
 import org.realisticworldgen.client.Air;
 import org.realisticworldgen.client.AtmosphereView;
+import org.realisticworldgen.planet.CanopyInterception;
 import org.realisticworldgen.planet.PlanetConfig.Topology;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
 
@@ -11,6 +12,35 @@ import static org.realisticworldgen.planet.atmosphere.SkyTravelTests.sample;
 import static org.realisticworldgen.planet.atmosphere.SkyTravelTests.window;
 
 class AfterRainTravelTests {
+    @Test void aHiddenTraceCannotWetADryCanopyButStoredWaterStillDrains() throws Exception {
+        var mixin = new AfterRainTravelMixin() {};
+        var hook = AfterRainTravelMixin.class.getDeclaredMethod("cheesefries$displayedRain", float.class);
+        var landing = AfterRainTravelMixin.class.getDeclaredField("landing");
+        hook.setAccessible(true);
+        landing.setAccessible(true);
+        float trace = (float) ((.12f - .05) / .95);
+        for (boolean visible : new boolean[]{false, true}) {
+            landing.setDouble(mixin, visible ? trace : 0);
+            for (double initial : new double[]{0, .55}) {
+                double storage = initial;
+                int drips = 0, surveys = 0;
+                for (int tick = 0; tick < 120; tick++) {
+                    float input = (float) hook.invoke(mixin, trace);
+                    var canopy = CanopyInterception.step(storage, input, 1);
+                    var expected = CanopyInterception.step(storage, visible ? trace : 0, 1);
+                    assertEquals(expected, canopy);
+                    storage = canopy.storage();
+                    if (canopy.throughfall() > .02) drips++;
+                    // AfterRain.want, midday with no recent heavy rain or puddles.
+                    float gateInput = (float) hook.invoke(mixin, trace);
+                    if (canopy.throughfall() > 0 || landing.getDouble(mixin) > 0 || gateInput > .04f) surveys++;
+                }
+                assertEquals(visible || initial > 0 ? 120 : 0, drips);
+                assertEquals(drips, surveys);
+            }
+        }
+    }
+
     @Test void particlesAndVoiceShareOneResetOnlyAfterTheDestinationIsCovered() throws Exception {
         var mixin = new AfterRainTravelMixin() {};
         var hook = AfterRainTravelMixin.class.getDeclaredMethod("cheesefries$canopyChanged", boolean.class, Air.State.class);
