@@ -41,7 +41,8 @@ abstract class PrecipitationEdgeMixin {
     private void cheesefries$beginGrid(Vec3 camera, WeatherRenderState state, CallbackInfo ci) {
         cheesefries$localPrecipitation = state.intensity > 0 && AtmospherePrecipitation.atmosphereRain();
         cheesefries$edge.begin(state, Minecraft.getInstance().level);
-        if (!cheesefries$localPrecipitation) return;
+        // The fallback reads the direction table directly, including when
+        // atmosphere authority changes between extraction and preparation.
         PrecipitationEdge.omitCenter(state.rainColumns, camera);
         PrecipitationEdge.omitCenter(state.snowColumns, camera);
     }

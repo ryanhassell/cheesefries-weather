@@ -12,6 +12,7 @@
     "LeafDriftAccess",
     "PrecipitationEdgeMixin",
     "RiverLeafMixin",
+    "RiverSeedMixin",
     "ShelterTravelMixin",
     "SkyTravelMixin",
     "SteamParticleMixin",

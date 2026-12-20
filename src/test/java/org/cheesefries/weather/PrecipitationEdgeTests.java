@@ -149,6 +149,23 @@ class PrecipitationEdgeTests {
         }
     }
 
+    @Test void staleRowsCannotAliasOrOverrunTheFallbackDirectionTable() {
+        var state = new WeatherRenderState();
+        for (var columns : List.of(state.rainColumns, state.snowColumns)) {
+            for (int base : new int[]{-1048576, -16, 0, 1048576}) {
+                var camera = new Vec3(base + .1, 80, base + .9);
+                var first = column(base - 16, base - 16);
+                var last = column(base + 15, base + 15);
+                columns.addAll(List.of(first, column(base + 16, base), column(base - 17, base),
+                        column(base, base), column(base, base + 16), column(base, base - 17), last));
+                PrecipitationEdge.omitCenter(columns, camera);
+                assertEquals(List.of(first, last), columns);
+                PrecipitationEdge.omitCenter(columns, camera.add(0, 0, -2097152));
+                assertTrue(columns.isEmpty());
+            }
+        }
+    }
+
     @Test void enteringAndLeavingColumnsAreTransparentAtPositiveAndNegativeChunkEdges() {
         for (int radius = 3; radius <= 10; radius++) {
             for (int seam : new int[]{-16, 0, 16}) {

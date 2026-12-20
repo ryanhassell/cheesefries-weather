@@ -6,6 +6,7 @@ import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.fog.FogData;
 import org.cheesefries.weather.mixin.AtmosphereSkyAccess;
+import org.cheesefries.weather.mixin.LeafDriftAccess;
 import org.realisticworldgen.client.AirSky;
 import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.client.CloudFog;
@@ -17,6 +18,7 @@ import org.realisticworldgen.client.WeatherVisuals;
 public final class WeatherClient implements ClientModInitializer, WeatherVisuals {
     private static final double SEA_BANK = .63;
     private double windX, windZ, wet, gale;
+    private double riverWindX, riverWindZ, lodgedShare;
 
     @Override public void onInitializeClient() {
         WeatherVisuals.install(this);
@@ -131,12 +133,25 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
         // still register above 1.5 m/s and oblique winds keep their bearing.
         double speed = Math.hypot(x, z);
         if (!Double.isFinite(speed)) speed = x = z = 0;
+        // LeafDrift already applies its own water drag to raw blocks per tick.
+        riverWindX = x;
+        riverWindZ = z;
+        // Lodged drift converges to .10 * wind instead of the normal .03.
+        // A fresh gust must not accelerate a resting leaf past either its free
+        // drift or WG's still-water speed (.006 blocks per tick).
+        lodgedShare = speed > .20 ? .06 / speed : .30;
         double scale = .075 / (.30 + speed);
         windX = x * scale;
         windZ = z * scale;
         // Only gale shedding uses this ramp (4 to 17 m/s). Seasonal and vanilla drops are separate.
         gale = smooth(unit((speed - .20) / .65));
         wet = unit(rain);
+    }
+
+    public void riverWind(LeafDriftAccess state) {
+        double share = state.cheesefries$lodged() ? lodgedShare : 1;
+        state.cheesefries$windX(riverWindX * share);
+        state.cheesefries$windZ(riverWindZ * share);
     }
 
     @Override public double shedding(double rate) {

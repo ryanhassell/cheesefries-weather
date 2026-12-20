@@ -159,10 +159,7 @@ class RiverLeafLandingTests {
                         var leaf = spawn(phase * Math.PI / 16);
                         leaf.setPos(.5, 2.5, .5);
                         var state = (LeafDrift.State) drift.get(leaf);
-                        var access = new LeafDriftAccess() {
-                            public void cheesefries$setX(double velocity) { state.vx = velocity; }
-                            public void cheesefries$setZ(double velocity) { state.vz = velocity; }
-                        };
+                        var access = access(state);
                         var random = new Random(phase);
                         try {
                             for (int i = 0; i < 70 && state.mode == LeafDrift.Mode.FALL; i++) {
@@ -291,6 +288,72 @@ class RiverLeafLandingTests {
                     assertEquals(0, live.getInt(null));
                 }
             }
+        }
+    }
+
+    private static LeafDriftAccess access(LeafDrift.State state) {
+        return new LeafDriftAccess() {
+            public boolean cheesefries$lodged() { return state.lodged; }
+            public void cheesefries$windX(double wind) { state.windX = wind; }
+            public void cheesefries$windZ(double wind) { state.windZ = wind; }
+            public void cheesefries$setX(double velocity) { state.vx = velocity; }
+            public void cheesefries$setZ(double velocity) { state.vz = velocity; }
+        };
+    }
+
+    @Test void floatingLeavesFollowTheLiveWindWhileRiverVelocityRemainsAdditive() throws Exception {
+        // The plain JVM does not weave the before-step hook. Invoke it on the
+        // scene copy and let WG perform the complete current and collision step.
+        var hook = constructor.getDeclaringClass().getDeclaredMethod("cheesefries$riverWind",
+                Object.class, double.class, Object.class, RandomGenerator.class);
+        hook.setAccessible(true);
+        for (double current : new double[]{0, .04, .15}) try (var scene = new ParticleScene()) {
+            scene.river = new Vec3(current, 0, 0);
+            scene.sample = p -> ParticleScene.WATER;
+            var leaf = spawn(.4);
+            var state = (LeafDrift.State) drift.get(leaf);
+            var access = access(state);
+            var random = new Random(243);
+            try {
+                for (double sign : new double[]{1, -1, 0, 1}) {
+                    weather.wind(.54 * sign, -.72 * sign, 0);
+                    for (int tick = 0; tick < 80; tick++) {
+                        scene.camera = leaf.getBoundingBox().getCenter();
+                        assertEquals(true, hook.invoke(leaf, access, leaf.getBoundingBox().minY, null, random));
+                        leaf.tick();
+                        assertTrue(leaf.isAlive());
+                    }
+                    assertEquals(LeafDrift.Mode.FLOAT, state.mode);
+                    if (sign == 0) assertEquals(current == 0, state.lodged);
+                    if (state.lodged) {
+                        assertTrue(state.speed() <= LeafDrift.V_STILL + 1e-6);
+                    } else {
+                        assertEquals(current + LeafDrift.W * .54 * sign, state.vx, .0001);
+                        assertEquals(-LeafDrift.W * .72 * sign, state.vz, .0001);
+                    }
+                }
+            } finally {
+                leaf.remove();
+            }
+        }
+    }
+
+    @Test void invalidWindAndCalmClearBothDriftInputsWithoutChangingVelocity() {
+        var state = LeafDrift.State.seeded(.9, -.3, new Random(243));
+        state.vx = .15;
+        state.vz = -.08;
+        for (boolean reset : new boolean[]{false, true}) {
+            weather.wind(.9, -.3, 0);
+            weather.riverWind(access(state));
+            assertEquals(.9, state.windX);
+            assertEquals(-.3, state.windZ);
+            if (reset) weather.wind(0, 0, 0);
+            else weather.wind(.9, Double.NaN, 0);
+            weather.riverWind(access(state));
+            assertEquals(0, state.windX);
+            assertEquals(0, state.windZ);
+            assertEquals(.15, state.vx);
+            assertEquals(-.08, state.vz);
         }
     }
 

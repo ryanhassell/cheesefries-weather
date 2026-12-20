@@ -46,6 +46,15 @@ abstract class RiverLeafMixin extends SingleQuadParticle {
         return age > 1 ? WeatherClient.leaveCurrent(next, cheesefries$flowX, cheesefries$flowZ, roll) : next;
     }
 
+    // A leaf may float for a minute. Refresh its wind before WG combines it with
+    // the current, including the first wet tick after a gust changed in flight.
+    @WrapWithCondition(method = "tick()V", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/LeafDrift;step(Lorg/realisticworldgen/client/LeafDrift$State;DLorg/realisticworldgen/client/LeafDrift$Sample;Ljava/util/random/RandomGenerator;)V"))
+    private boolean cheesefries$riverWind(@Coerce Object state, double y, @Coerce Object sample, RandomGenerator random) {
+        if (WeatherVisuals.current() instanceof WeatherClient weather) weather.riverWind((LeafDriftAccess) state);
+        return true;
+    }
+
     // LeafDrift keeps the last airborne velocity on water entry. A wall can have
     // stopped the leaf even though its wind model kept requesting forward motion.
     @WrapWithCondition(method = "tick()V", at = @At(value = "INVOKE", target =

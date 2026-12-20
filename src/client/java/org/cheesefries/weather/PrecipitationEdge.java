@@ -40,16 +40,16 @@ public final class PrecipitationEdge {
     public float widthZ() { return widthZ; }
 
     public static void omitCenter(List<ColumnInstance> columns, Vec3 camera) {
-        // The direction table divides by zero at (0, 0). Omit that invisible
-        // quad before the renderer counts vertices and computes draw offsets.
+        if (columns.isEmpty()) return;
+        // The vanilla 32x32 direction table starts at (-16, -16) and divides
+        // by zero at its centre. After a camera jump an old grid can also
+        // address a different row or miss the table altogether. Check each
+        // axis before vertex counts and rain/snow offsets are computed.
         int x = (int) Math.floor(camera.x), z = (int) Math.floor(camera.z);
-        for (int i = 0; i < columns.size(); i++) {
-            ColumnInstance column = columns.get(i);
-            if (column.x() == x && column.z() == z) {
-                columns.remove(i);
-                return;
-            }
-        }
+        columns.removeIf(column -> {
+            long dx = (long) column.x() - x, dz = (long) column.z() - z;
+            return (dx == 0 && dz == 0) || dx < -16 || dx >= 16 || dz < -16 || dz >= 16;
+        });
     }
 
     /** Prepare the unit width tangent and opacity once per column, before the renderer writes its vertices. */

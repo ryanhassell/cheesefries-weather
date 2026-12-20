@@ -196,7 +196,8 @@ final class ParticleScene implements AutoCloseable {
         }
         if (hooks != null || node.name.endsWith("/WindLeafMixin") || node.name.endsWith("/WindSurveyMixin"))
             replacements.put(Type.getInternalName(LeafSurface.class), Type.getInternalName(copy(LeafSurface.class)));
-        if (node.name.endsWith("/CrownChunkMixin") || node.name.endsWith("/WindSurveyMixin")) {
+        if (node.name.endsWith("/CrownChunkMixin") || node.name.endsWith("/WindSurveyMixin")
+                || node.name.endsWith("/RiverSeedMixin")) {
             node.access &= ~Opcodes.ACC_ABSTRACT;
             replacements.put(node.name, HERE + type.getSimpleName());
         }
