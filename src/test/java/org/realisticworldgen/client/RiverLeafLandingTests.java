@@ -3,7 +3,9 @@ package org.realisticworldgen.client;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.cheesefries.weather.WeatherClient;
+import org.cheesefries.weather.mixin.LeafDriftAccess;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Random;
+import java.util.random.RandomGenerator;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +49,76 @@ class RiverLeafLandingTests {
         ParticleScene.disableCollisions(leaf);
         ((LeafDrift.State) drift.get(leaf)).phi = phase;
         return leaf;
+    }
+
+    @Test void aWallCannotHandBlockedWindToAnOutgoingCurrent() throws Exception {
+        var delivered = constructor.getDeclaringClass().getDeclaredMethod("cheesefries$delivered",
+                Object.class, double.class, RandomGenerator.class);
+        delivered.setAccessible(true);
+        weather.wind(.9, 0, 0);
+        try (var scene = new ParticleScene()) {
+            scene.sample = p -> p.getY() == 0 ? ParticleScene.WATER : ParticleScene.AIR;
+            var wall = Shapes.box(1, -16, -16, 2, 16, 16);
+            for (boolean blocked : new boolean[]{true, false}) {
+                scene.walls = blocked ? List.of(wall) : List.of();
+                for (double current : new double[]{-.15, .15}) {
+                    scene.river = new Vec3(current, 0, 0);
+                    int snags = 0;
+                    for (int phase = 0; phase < 32; phase++) {
+                        var leaf = spawn(phase * Math.PI / 16);
+                        leaf.setPos(.5, 2.5, .5);
+                        var state = (LeafDrift.State) drift.get(leaf);
+                        var access = new LeafDriftAccess() {
+                            public void cheesefries$setX(double velocity) { state.vx = velocity; }
+                            public void cheesefries$setZ(double velocity) { state.vz = velocity; }
+                        };
+                        var random = new Random(phase);
+                        try {
+                            for (int i = 0; i < 70 && state.mode == LeafDrift.Mode.FALL; i++) {
+                                var before = leaf.getBoundingBox();
+                                double incomingX = state.vx, incomingZ = state.vz;
+                                leaf.tick();
+                                var after = leaf.getBoundingBox();
+                                double dx = after.minX - before.minX, dz = after.minZ - before.minZ;
+                                double vx = state.vx, vz = state.vz;
+                                if (state.mode == LeafDrift.Mode.FLOAT) {
+                                    // Use WG's own independent float step and contact rule as
+                                    // the control for glancing hits as well as full stops.
+                                    var control = LeafDrift.State.floating(state.windX, state.windZ, random);
+                                    control.vx = incomingX;
+                                    control.vz = incomingZ;
+                                    LeafDrift.step(control, before.minY,
+                                            new LeafDrift.Sample(.875, current, 0), random);
+                                    LeafDrift.afterMove(control, Math.hypot(dx, dz), random);
+                                    assertEquals(control.snagged, state.snagged);
+                                    assertEquals(control.vx, vx);
+                                    assertEquals(control.vz, vz);
+                                }
+                                // WG's afterMove is a no-op in flight. Replay the handler before
+                                // the next step, which consumes this velocity on entering water.
+                                assertEquals(true, delivered.invoke(leaf, access, Math.hypot(dx, dz), random));
+                                tail.invoke(leaf, (Object) null);
+                                if (blocked) assertFalse(wall.bounds().intersects(after));
+                                if (state.mode == LeafDrift.Mode.FALL) assertEquals(dx, state.vx, 1e-7);
+                                if (!blocked || state.mode != LeafDrift.Mode.FALL) assertEquals(vx, state.vx);
+                                assertEquals(vz, state.vz);
+                            }
+                            assertEquals(LeafDrift.Mode.FLOAT, state.mode);
+                            if (state.snagged) snags++;
+                            if (blocked && current < 0) assertTrue(state.vx < 0);
+                            // Direct hits still snag. A glancing hit can deliver enough
+                            // parallel motion to pass WG's normal displacement test.
+                            if (blocked && current > 0 && phase % 16 == 0) assertTrue(state.snagged);
+                        } finally {
+                            leaf.remove();
+                        }
+                    }
+                    System.out.printf("River wall %s, current %.2f, %d of 32 snagged%n", blocked, current, snags);
+                    if (!blocked || current < 0) assertEquals(0, snags);
+                    assertEquals(0, live.getInt(null));
+                }
+            }
+        }
     }
 
     @Test void cameraEdgeSoftensWithoutChangingCurrentOrLifetime() throws Exception {

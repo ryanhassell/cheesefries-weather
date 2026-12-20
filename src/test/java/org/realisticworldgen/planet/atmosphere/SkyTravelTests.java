@@ -9,13 +9,13 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class SkyTravelTests {
-    static WeatherFrame window(Topology topology, int origin, int width) {
+public class SkyTravelTests {
+    public static WeatherFrame window(Topology topology, int origin, int width) {
         return new WeatherFrame(1, 1, 42, origin, 0, width, 8, 8, 8, 128, topology, 0, 0, 0,
                 new byte[width * 8 * WeatherFrame.CELL_BYTES], new CellRec[0], new SysRec[0], 0);
     }
 
-    static AtmosphereNow sample(WeatherFrame a, WeatherFrame b, double alpha) {
+    public static AtmosphereNow sample(WeatherFrame a, WeatherFrame b, double alpha) {
         return new AtmosphereNow(true, 42, 1, 1, 1, 1, 1, 1, false, a, b, alpha, 0,
                 AtmosphereNow.EMPTY.camera(), AtmosphereNow.EMPTY.feet(), List.of(), List.of());
     }

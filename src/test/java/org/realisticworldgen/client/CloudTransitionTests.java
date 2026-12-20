@@ -148,6 +148,43 @@ class CloudTransitionTests {
         }
     }
 
+    @Test @Tag("wg-followup") void fastGraphicsAndViewChangesKeepTheVisibleDeckThroughWarmup() throws Exception {
+        var advance = CloudDistanceFade.class.getDeclaredMethod("advanceRenderDistance", int.class, long.class);
+        advance.setAccessible(true);
+        double original = CloudDistanceFade.fadeEnd();
+        try {
+            frame(SOFT_VOLUMETRIC, 0);
+            var deck = router.active();
+            deck.ready = true;
+            CloudDistanceFade.setRenderDistance(24);
+            double oldEnd = CloudDistanceFade.fadeEnd(), largest = 0;
+            for (int i = 1; i <= 260; i++) {
+                boolean fast = i <= 50 || i > 130;
+                router.update(new Inputs(true, fast, SOFT_VOLUMETRIC, 1, i * 50L, Device.DISCRETE));
+                if (i == 1 || i == 131) assertEquals(VANILLA_EVOLVED, router.pendingStyle());
+                if (i == 51) assertNull(router.pending());
+                if (i == 185) router.pending().ready = true;
+                if (i <= 185) assertSame(deck, router.active());
+                else assertEquals(VANILLA_EVOLVED, router.activeStyle());
+                assertEquals(0, router.active().closes);
+                advance.invoke(null, i <= 130 ? 4 : 24, 50_000_000L);
+                double end = CloudDistanceFade.fadeEnd();
+                for (int x = 80; x < 768; x += 16) {
+                    double a = CloudDistanceFade.opacity(x + .125, oldEnd);
+                    double b = CloudDistanceFade.opacity(x - .125, end);
+                    largest = Math.max(largest, Math.abs(a - b));
+                }
+                oldEnd = end;
+            }
+            assertEquals(1, deck.closes);
+            assertEquals(CloudDistanceFade.fadeEnd(24), oldEnd);
+            System.out.printf("Fast graphics and 24 to 4 to 24 chunks, maximum opacity step %.5f%n", largest);
+            assertTrue(largest < .10);
+        } finally {
+            CloudDistanceFade.set(original);
+        }
+    }
+
     @Test void whiteoutMatchesCloudColorAndShaderWeight() {
         assertEquals(1, HazeModel.whiteout(48));
         assertEquals(.5, HazeModel.whiteout(72));
