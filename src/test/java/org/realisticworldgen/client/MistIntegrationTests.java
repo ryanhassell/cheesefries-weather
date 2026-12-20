@@ -86,6 +86,82 @@ class MistIntegrationTests {
         assertEquals(FogDensity.Snapshot.of(scene()), FogDensity.Snapshot.of(prev));
     }
 
+    private static AtmosphereSkyMapping.Input fullDeck(int range) {
+        return new AtmosphereSkyMapping.Input(true, .8, 1, false,
+                1 / (1 / WeatherSampler.CLEAR_VISIBILITY + .1), 1, 0, 0, 90, range);
+    }
+
+    private static FogData view(int range) {
+        var f = scene();
+        f.skyEnd = range;
+        f.renderDistanceEnd = range;
+        f.renderDistanceStart = range * .875f;
+        return f;
+    }
+
+    @Test void enteringAndLeavingADeckPreservesTheFogRampAtHighDensity() {
+        for (int range : new int[]{128, 256, 512}) {
+            var smoother = new AtmosphereSkyMapping.Smoother();
+            var clear = AtmosphereSkyMapping.Input.clear(range);
+            var deck = fullDeck(range);
+            smoother.step(clear);
+            for (int tick = 1; tick <= 110; tick++) {
+                smoother.step(tick <= 55 ? deck : clear);
+                var f = view(range);
+                f.environmentalStart = 320; // Positive, spatially interpolated fog-start attribute.
+                var before = FogDensity.Snapshot.of(f);
+                client.mist(f, 0, 0, smoother.cloudShare(), smoother.fogEnd(), range);
+                FogDensity.scale(f, before, 2, smoother.cloudShare());
+                assertTrue(f.environmentalStart < f.environmentalEnd, "zero width at tick " + tick);
+                assertTrue(f.environmentalStart <= 320.0 / 1024 * f.environmentalEnd + .001);
+                if (tick == 110) assertEquals(before, FogDensity.Snapshot.of(f));
+            }
+        }
+    }
+
+    @Test void coupledDeckAndVisibilityDoNotDropTheHorizonInOneTick() {
+        for (int range = 32; range <= 512; range += 16) {
+            for (double scale : new double[]{.5, 1, 1.5, 2}) {
+                var smoother = new AtmosphereSkyMapping.Smoother();
+                var clear = AtmosphereSkyMapping.Input.clear(range);
+                var deck = fullDeck(range);
+                smoother.step(clear);
+                double terrain = 1024, clouds = 2048, maxTerrain = 0, maxClouds = 0;
+                for (int tick = 1; tick <= 110; tick++) {
+                    smoother.step(tick <= 55 ? deck : clear);
+                    var f = view(range);
+                    var before = FogDensity.Snapshot.of(f);
+                    client.mist(f, 0, 0, smoother.cloudShare(), smoother.fogEnd(), range);
+                    FogDensity.scale(f, before, scale, smoother.cloudShare());
+                    // Terrain stops at the nearer horizon. At two chunks the environmental
+                    // end can still move hundreds of blocks away. The cloud shader reads
+                    // the uncapped value for whiteout even when terrain is out of range.
+                    double rawStep = Math.abs(f.environmentalEnd - terrain) / Math.max(f.environmentalEnd, terrain);
+                    if (rawStep >= .18) {
+                        assertTrue(Math.min(terrain, f.environmentalEnd) > range);
+                        var visibilityOnly = view(range);
+                        client.mist(visibilityOnly, 0, 0, 0, smoother.fogEnd(), range);
+                        FogDensity.scale(visibilityOnly, before, scale, smoother.cloudShare());
+                        assertEquals(visibilityOnly.environmentalEnd, f.environmentalEnd, "deck amplified the visibility step");
+                    }
+                    double a = Math.min(range, terrain), b = Math.min(range, f.environmentalEnd);
+                    maxTerrain = Math.max(maxTerrain, Math.abs(b - a) / Math.max(a, b));
+                    double change = HazeModel.whiteout(f.environmentalEnd) - HazeModel.whiteout(terrain);
+                    assertTrue(Math.abs(change) < .18, "whiteout at tick " + tick);
+                    maxClouds = Math.max(maxClouds, Math.abs(f.cloudEnd - clouds) / Math.max(f.cloudEnd, clouds));
+                    terrain = f.environmentalEnd;
+                    clouds = f.cloudEnd;
+                    assertEquals(0, f.environmentalStart);
+                    if (tick == 55 && scale == 1) assertEquals(1024.0 / 17, terrain, .001);
+                    if (tick == 110) assertEquals(before, FogDensity.Snapshot.of(f));
+                }
+                String label = range + " blocks at " + scale + "x";
+                assertTrue(maxTerrain < .18, label + " visible terrain " + maxTerrain);
+                assertTrue(maxClouds < .18, label + " cloud " + maxClouds);
+            }
+        }
+    }
+
     @Test @Tag("wg-followup") void increasingClearViewDistanceNeverInventsACloud() {
         var smoother = new AtmosphereSkyMapping.Smoother();
         smoother.step(AtmosphereSkyMapping.Input.clear(64));
@@ -194,6 +270,22 @@ class MistIntegrationTests {
             AirSky.applyEventFog(f, 1, sand, 1 - sand);
             FogDensity.scale(f, before, 1, 1);
             assertEquals(sand == 1 ? 8 : 10, f.environmentalEnd);
+            assertEquals(f.environmentalEnd, f.skyEnd);
+            assertEquals(f.environmentalEnd, f.cloudEnd);
+        }
+    }
+
+    @Test void inheritedRainDoesNotUndoStormLimits() {
+        for (double sand : new double[]{0, 1}) {
+            var f = scene();
+            f.environmentalStart = -160;
+            f.environmentalEnd = 768;
+            var before = FogDensity.Snapshot.of(f);
+            client.mist(f, 0, 0, .5, 120, 256);
+            AirSky.applyEventFog(f, 1, sand, 1 - sand);
+            FogDensity.scale(f, before, 1, 1);
+            assertEquals(sand == 1 ? 8 : 10, f.environmentalEnd);
+            assertTrue(f.environmentalStart < f.environmentalEnd);
             assertEquals(f.environmentalEnd, f.skyEnd);
             assertEquals(f.environmentalEnd, f.cloudEnd);
         }
