@@ -4,10 +4,12 @@ import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.renderer.fog.FogData;
+import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.client.WeatherVisuals;
 
 /** One client-local weather layer. Section workers only use the stateless rapid functions. */
 public final class WeatherClient implements ClientModInitializer, WeatherVisuals {
+    private static final double SEA_BANK = .63;
     private double windX, windZ, wet, gale;
 
     @Override public void onInitializeClient() { WeatherVisuals.install(this); }
@@ -46,15 +48,27 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
 
     @Override public void mist(FogData fog, double sea, double ground, double cloud, double visibility, double range) {
         // All three sensors can describe one fog bank. Compose optical depth once.
-        if (!Double.isFinite(range) || range <= 0 || !(fog.environmentalEnd > 0)) return;
-        double obscured = visibility >= 0 ? unit(1 - visibility / range) : 0;
-        double layer = Math.max(.63 * unit(sea), .48 * unit(ground));
-        double weight = Math.max(layer, Math.max(.8 * obscured, unit(cloud)));
-        if (weight <= 0) return;
-        double density = smooth(weight);
+        double far = fog.environmentalEnd;
+        if (!Double.isFinite(range) || range <= 0 || !(far > 0) || !Double.isFinite(far)) return;
+        double layer = Math.max(SEA_BANK * unit(sea), .48 * unit(ground));
+        double density = smooth(Math.max(layer, unit(cloud)));
+        // The WG smoother rebases visibility over [minimum, range], not [0, range].
+        // A saturated reading must mean the same thing after a render-distance change.
+        double minimum = AtmosphereSkyMapping.visibilityEnd(0, range);
+        if (visibility >= 0 && visibility < range && range > minimum) {
+            double loss = unit((range - visibility) / (range - minimum));
+            // Equal steps in the short remaining visibility span (only 8 blocks at two
+            // chunks) should shorten the horizon by equal proportions. Interpolate
+            // log distance, then convert back to density for the common fog calculation.
+            double span = far / 64;
+            // Visibility alone can describe the same bank. Only the deck or hazard
+            // terms should drive a stronger whiteout.
+            double visibilityDensity = Math.expm1(loss * Math.log1p(smooth(SEA_BANK) * span)) / span;
+            density = Math.max(density, visibilityDensity);
+        }
+        if (density <= 0) return;
         // Render distance has its own fade. Start from each incoming horizon, which may be
         // much farther away, so that a trace of mist cannot snap distant terrain or clouds.
-        double far = fog.environmentalEnd;
         double depth = Math.min(far, Math.max(48, 1 / (1 / far + density / 64)));
         fog.environmentalEnd = (float) depth;
         fog.environmentalStart = Math.min(fog.environmentalStart, (float) (depth * (1 - .76 * density)));
