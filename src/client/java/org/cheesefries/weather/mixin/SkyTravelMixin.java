@@ -1,0 +1,47 @@
+package org.cheesefries.weather.mixin;
+
+import net.minecraft.client.Minecraft;
+import org.cheesefries.weather.SkyTravel;
+import org.realisticworldgen.client.AtmosphereSkyMapping;
+import org.realisticworldgen.client.AtmosphereView;
+import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(AtmosphereSkyMapping.Smoother.class)
+abstract class SkyTravelMixin {
+    @Unique private static final String CHEESEFRIES_STEP =
+            "step(Lorg/realisticworldgen/client/AtmosphereSkyMapping$Input;DDI)V";
+    @Unique private final SkyTravel cheesefries$travel = new SkyTravel();
+    @Unique private boolean cheesefries$jump;
+
+    @Inject(method = "reset", at = @At("HEAD"))
+    private void cheesefries$reset(CallbackInfo ci) {
+        cheesefries$travel.clear();
+    }
+
+    @Inject(method = CHEESEFRIES_STEP, at = @At("HEAD"))
+    private void cheesefries$sample(AtmosphereSkyMapping.Input input, double base, double cloud, int color,
+                                    CallbackInfo ci) {
+        cheesefries$jump = false;
+        var client = Minecraft.getInstance();
+        if (client == null || client.player == null) return;
+        var player = client.player;
+        // An unready Input.clear has no camera height. Continue tracking ordinary
+        // movement through packet gaps without consuming a jump on a missing sample.
+        var now = input.ready() ? AtmosphereView.player() : AtmosphereNow.EMPTY;
+        cheesefries$jump = cheesefries$travel.moved(now, player.getX(), player.getEyeY(), player.getZ());
+    }
+
+    // Keep the paired calculation of each target. Only distances have spans above one.
+    // Rain, thunder and color weights retain their normal unit-interval transitions.
+    @ModifyArg(method = CHEESEFRIES_STEP, index = 0, at = @At(value = "INVOKE",
+            target = "Lorg/realisticworldgen/client/AtmosphereSkyMapping;slew(DDD)D"))
+    private double cheesefries$distance(double previous, double target, double span) {
+        return cheesefries$jump && span > 1 ? target : previous;
+    }
+}

@@ -6,6 +6,14 @@ This is a headless audit of the generation 243 family and the optional 0.1.0 pre
 
 The original preview runs 135 compatible checks. Use `-PcheckPair=strict` for acceptance against rebuilt dependencies. The [build instructions](README.md) also describe `-PcheckPair`, which records unresolved behavior as `OPEN` without failing the build.
 
+## Same-level travel · 50, 57 and 58
+
+The 26.3 position packet can replace the player's coordinates without replacing the level. With local mist and event fog already cleared, the paired sky smoother still took 49 ticks to release a dense deck after a move into clear air. Weather now uses the destination targets for the four distance transitions on a single move over 64 blocks, matching the long-move boundary in ClientPacketListener.setValuesFromPositionPacket. Rain, thunder, tint and underside weight keep their normal transitions. The hook requires coverage from each contributing weather window, accounts for wrapped seams and follows ordinary movement while packets are missing.
+
+An isolated Fabric Knot replay supplied synthetic player coordinates to the transformed smoother and used the paired AirSky fog handler. For moves of 128 and 800 blocks, a clear destination gave a first environmental end of 1,024 instead of 62.567 and zero stale ticks. A 40% deck arrived at 40% and a full storm stayed at 100%. The 0 and 64 block controls kept normal smoothing, including .98 cloud share on the first clear tick. Rain stayed at .98 on that tick for all four distances. SkyTravelTests and SkyTravelMixinTests cover boundaries, source windows, delayed updates, seams, paired call sites and unit spans. All 181 isolated strict checks passed.
+
+The replay uses synthetic input windows. It does not establish live packet timing, on-screen cloud mesh continuity or how long local event fog persists after a same-level move. The hook changes no storm simulation or precipitation frequency.
+
 ## E13 level transitions · 50, 52, 53, 57 and 58
 
 The paired 26.3 PlanetClient level-change callback cleared rivers and local wind but retained the captured horizon and sky smoother. The next Air.State cleared local fog. It still left 49 of 60 clear ticks with shortened visibility in a storm-to-clear replay. The first clear tick had an environmental end of 62.567 blocks against a baseline of 1,024. The eight-block sand limit was still present before that tick.
