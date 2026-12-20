@@ -2,6 +2,7 @@ package org.realisticworldgen.client;
 
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.world.level.material.FogType;
+import org.cheesefries.weather.CloudHaze;
 import org.cheesefries.weather.WeatherClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
@@ -97,6 +98,32 @@ class MistIntegrationTests {
         f.renderDistanceEnd = range;
         f.renderDistanceStart = range * .875f;
         return f;
+    }
+
+    @Test void changingViewDuringDeckEntryOrExitMatchesTheFixedRangeWhiteout() {
+        for (double density : new double[]{0, 1, 1.5, 2}) {
+            var fixed = new AtmosphereSkyMapping.Smoother();
+            var moving = new AtmosphereSkyMapping.Smoother();
+            for (int tick = 1; tick <= 110; tick++) {
+                int range = tick <= 32 || tick > 76 ? 384 : 32;
+                fixed.step(tick <= 55 ? fullDeck(384) : AtmosphereSkyMapping.Input.clear(384));
+                moving.step(tick <= 55 ? fullDeck(range) : AtmosphereSkyMapping.Input.clear(range));
+                assertEquals(fixed.cloudShare(), moving.cloudShare(), 1e-8);
+                assertEquals(deckWhiteout(fixed, 384, density), deckWhiteout(moving, range, density),
+                        1e-6, "tick " + tick + " at " + density);
+            }
+        }
+    }
+
+    private double deckWhiteout(AtmosphereSkyMapping.Smoother sky, int range, double density) {
+        // Plain JUnit has no mixin transformer. In this full-deck fixture the raw
+        // deck end always wins the minimum, as visibility slews at the same rate.
+        double end = CloudHaze.deckVisibility(sky.fogEnd(), range);
+        var fog = view(range);
+        var baseline = FogDensity.Snapshot.of(fog);
+        client.mist(fog, 0, 0, sky.cloudShare(), end, range);
+        FogDensity.scale(fog, baseline, density, sky.cloudShare());
+        return HazeModel.whiteout(fog.environmentalEnd);
     }
 
     @Test void enteringAndLeavingADeckPreservesTheFogRampAtHighDensity() {

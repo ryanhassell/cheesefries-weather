@@ -1,11 +1,23 @@
 package org.cheesefries.weather;
 
+import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.client.clouds.CloudPalette;
 import org.realisticworldgen.client.clouds.HazeModel;
 
-/** Limit a single tick's change in the visibility length used by the cloud shader. */
+/** Keep the terrain and shader fog ramps continuous as cloud cover changes. */
 public final class CloudHaze {
     private CloudHaze() {}
+
+    // WG eases the deck to 20 blocks and the other visibility limits to 24. Compare
+    // their fractions on the same scale before taking the minimum. At two chunks,
+    // reading a 12-block span as an 8-block span exaggerates the deck by 50%.
+    public static double deckVisibility(double end, double range) {
+        if (end >= range) return range;
+        double span = range - AtmosphereSkyMapping.deckEnd(1, range);
+        if (!(span > 0)) return end;
+        double weight = Math.clamp((range - end) / span, 0, 1);
+        return range - weight * (range - AtmosphereSkyMapping.visibilityEnd(0, range));
+    }
 
     public static double limit(double previous, double next, double darkness, double slider) {
         if (!(slider > 0) || previous == next) return next;

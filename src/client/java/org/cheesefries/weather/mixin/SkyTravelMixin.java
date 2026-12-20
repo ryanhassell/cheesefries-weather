@@ -1,5 +1,6 @@
 package org.cheesefries.weather.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Minecraft;
 import org.cheesefries.weather.CloudHaze;
 import org.cheesefries.weather.SkyTravel;
@@ -22,7 +23,16 @@ abstract class SkyTravelMixin {
     @Unique private final SkyTravel cheesefries$travel = new SkyTravel();
     @Unique private boolean cheesefries$jump;
     @Shadow private double underWeight;
+    @Shadow private double renderEnd;
     @Unique private double cheesefries$previousWeight;
+
+    // Only change the comparison feeding WeatherClient.mist. Keep the raw deck
+    // distance intact for cloudShare(), the next tick and the density slider.
+    @ModifyExpressionValue(method = "fogEnd()D", at = @At(value = "FIELD",
+            target = "Lorg/realisticworldgen/client/AtmosphereSkyMapping$Smoother;deckEnd:D"))
+    private double cheesefries$deckVisibility(double end) {
+        return CloudHaze.deckVisibility(end, renderEnd);
+    }
 
     @Inject(method = "reset", at = @At("HEAD"))
     private void cheesefries$reset(CallbackInfo ci) {
