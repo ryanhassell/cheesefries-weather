@@ -1,8 +1,10 @@
 package org.cheesefries.weather;
 
+import org.realisticworldgen.client.clouds.CloudSource;
 import org.realisticworldgen.client.clouds.GroundSnapshot;
 import org.realisticworldgen.client.clouds.LayerStack;
 import org.realisticworldgen.client.clouds.SceneSnapshot;
+import org.realisticworldgen.client.clouds.source.AtmosphereCloudSource;
 import org.realisticworldgen.planet.atmosphere.CloudGeometry;
 
 /** Terrain between 64-block cloud samples can be much higher than either endpoint. */
@@ -16,13 +18,16 @@ public final class CloudRelief {
     static final int OUTER = 2 * INNER;
 
     public static void support(GroundSnapshot ground, double x, double z, LayerStack s) {
+        support(ground, x, z, s, null, null);
+    }
+
+    public static void support(GroundSnapshot ground, double x, double z, LayerStack s,
+                               CloudSource source, LayerStack lifted) {
         if (ground == null || ground.knownChunks() == 0 || !Double.isFinite(x) || !Double.isFinite(z)) return;
         boolean low = s.lowCover > 0 && s.lowType != LayerStack.FOG && s.lowType != LayerStack.NONE;
         boolean mid = s.midCover > 0;
         if (!low && !mid && !(s.highCover > 0)) return;
-        double floor = Math.min(low ? s.lowBaseY : Double.POSITIVE_INFINITY,
-                mid ? s.midBaseY : Double.POSITIVE_INFINITY);
-        if (!low && !mid) floor = s.highBaseY;
+        double floor = bottom(s, low, mid);
         if (!(floor < CloudGeometry.TOP_Y + CloudGeometry.CLEARANCE)) return;
         int x0 = Math.max(ground.minChunkX(), (int) Math.ceil((x - OUTER - 8) / 16));
         int x1 = Math.min(ground.minChunkX() + ground.side() - 1, (int) Math.floor((x + OUTER - 8) / 16));
@@ -30,7 +35,16 @@ public final class CloudRelief {
         int z0 = Math.max(ground.minChunkZ(), (int) Math.ceil((z - OUTER - 8) / 16));
         int z1 = Math.min(ground.minChunkZ() + ground.side() - 1, (int) Math.floor((z + OUTER - 8) / 16));
         double datum = Math.min(floor, CloudGeometry.SEA_Y + CloudGeometry.CLEARANCE);
-        double raised = floor;
+        boolean atmosphere = source instanceof AtmosphereCloudSource && lifted != null && lifted != s;
+        // Upper layers depend on the nominal low slab even under clear low
+        // skies. Keep the source's own estimate when local terrain is missing.
+        double threshold = floor;
+        if (atmosphere && !low) {
+            double local = ground.groundY(x, z);
+            if (Double.isFinite(local))
+                threshold = Math.min(floor, Math.max(datum, local + CloudGeometry.CLEARANCE));
+        }
+        double raised = threshold;
         for (int j = z0; j <= z1; j++) {
             double dz = 16 * j + 8 - z;
             for (int i = x0; i <= x1; i++) {
@@ -40,6 +54,18 @@ public final class CloudRelief {
                 double y = ground.groundY(16 * i + 8, 16 * j + 8);
                 raised = lift(raised, datum, y, d2);
             }
+        }
+        if (raised <= threshold) return;
+        // The atmosphere derives the entire stack from ground clearance.
+        // Raising just the base loses the deck's depth in one step at a
+        // summit chunk edge. Re-evaluate only the affected display nodes.
+        if (atmosphere) {
+            // Match LayerStack precision before the sampler rounds heights down.
+            raised = (float) raised;
+            source.layers(x, z, raised - CloudGeometry.CLEARANCE, lifted);
+            alignHeights(s, lifted, low, mid);
+            // Very tall peaks can still exceed the tropopause lid.
+            floor = bottom(s, low, mid);
         }
         if (raised <= floor) return;
         // Preserve the existing top until the terrain reaches it. Respect the
@@ -66,6 +92,31 @@ public final class CloudRelief {
                 s.highBaseY = top;
                 s.highTopY = Math.max(s.highTopY, top + depth);
             }
+        }
+    }
+
+    private static float bottom(LayerStack s, boolean low, boolean mid) {
+        if (!low) return mid ? s.midBaseY : s.highBaseY;
+        return mid ? Math.min(s.lowBaseY, s.midBaseY) : s.lowBaseY;
+    }
+
+    // Retain the actual ground, fog, cloud types and covers. A missing
+    // or incompatible sample falls through to the original clearance rule.
+    private static void alignHeights(LayerStack s, LayerStack lifted, boolean low, boolean mid) {
+        if (low && (lifted.lowType != s.lowType || !(lifted.lowCover > 0))) return;
+        if (mid && !(lifted.midCover > 0)) return;
+        if (s.highCover > 0 && !(lifted.highCover > 0)) return;
+        if (low) {
+            s.lowBaseY = lifted.lowBaseY;
+            s.lowTopY = lifted.lowTopY;
+        }
+        if (mid) {
+            s.midBaseY = lifted.midBaseY;
+            s.midTopY = lifted.midTopY;
+        }
+        if (s.highCover > 0) {
+            s.highBaseY = lifted.highBaseY;
+            s.highTopY = lifted.highTopY;
         }
     }
 
