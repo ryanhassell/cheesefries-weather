@@ -33,4 +33,32 @@ class SleetLookTests {
             if (Double.isFinite(wind)) assertEquals(Math.signum(wind), Math.signum(speed.x()));
         }
     }
+
+    @Test void aBlockedOrExpiringPelletDoesNotRebound() {
+        assertEquals(0, SleetLook.rebound(-.8, 0, 30));
+        assertEquals(0, SleetLook.rebound(-.8, 1e-6, 30));
+        assertEquals(0, SleetLook.rebound(-.8, .3, SleetLook.SKIP_TICKS - 1));
+        assertEquals(0, SleetLook.rebound(.3, .3, 10));
+        assertEquals(0, SleetLook.rebound(-.04, .03, 10));
+        assertEquals(0, SleetLook.rebound(Double.NaN, .2, 10));
+        assertEquals(0, SleetLook.rebound(-.3, Double.POSITIVE_INFINITY, 10));
+    }
+
+    @Test void firstSkipLosesEnergyAndReturnsWithinTheReservedLifetime() {
+        for (double impact : new double[]{.24, .46, .70, .95, 2}) {
+            double v = SleetLook.rebound(-impact, .12, SleetLook.SKIP_TICKS);
+            assertTrue(v > .04 && v <= .13 && v < impact);
+            // 26.4.1 Particle.tick applies gravity before movement, then friction.
+            double height = 0, apex = 0;
+            for (int i = 0; i < SleetLook.SKIP_TICKS; i++) {
+                v -= .04;
+                height += v;
+                apex = Math.max(apex, height);
+                if (height <= 0) break;
+                v *= .98f;
+            }
+            assertTrue(apex > 0 && apex < .15);
+            assertTrue(height <= 0);
+        }
+    }
 }

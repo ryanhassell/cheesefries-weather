@@ -28,4 +28,14 @@ public final class SleetLook {
         double scale = Math.min(3.5, .46 / norm);
         return new Motion(windX * scale, fall, windZ * scale);
     }
+
+    static final int SKIP_TICKS = 6;
+
+    /** Use the velocity after native gravity and drag. A fully blocked move stops vanilla physics permanently. */
+    static double rebound(double velocityY, double descent, int ticksLeft) {
+        if (ticksLeft < SKIP_TICKS || !(descent > 1e-5) || !(velocityY < 0)
+                || !Double.isFinite(velocityY) || !Double.isFinite(descent)) return 0;
+        double lift = Math.min(.13, -.24 * velocityY);
+        return lift > .04 ? lift : 0;
+    }
 }

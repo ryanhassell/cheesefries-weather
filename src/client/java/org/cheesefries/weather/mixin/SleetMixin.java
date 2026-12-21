@@ -3,12 +3,10 @@ package org.cheesefries.weather.mixin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ParticleStatus;
-import net.minecraft.world.level.block.Blocks;
 import org.cheesefries.weather.SleetLook;
+import org.cheesefries.weather.SleetPellet;
 import org.realisticworldgen.client.Air;
 import org.realisticworldgen.client.AtmosphereView;
 import org.spongepowered.asm.mixin.Mixin;
@@ -62,12 +60,6 @@ abstract class SleetMixin {
     @Unique
     private static void cheesefries$ice(ParticleEngine engine, Air.State s, double x, double y, double z) {
         var speed = SleetLook.motion(s.windX, s.windZ, SleetLook.draw(s.time + 1, x, z));
-        var ice = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.PACKED_ICE.defaultBlockState());
-        var p = engine.createParticle(ice, x, y, z, speed.x(), speed.y(), speed.z());
-        if (p != null) {
-            p.scale(.11f);
-            p.setLifetime(32);
-            p.setParticleSpeed(speed.x(), speed.y(), speed.z());
-        }
+        engine.add(new SleetPellet(s.level, x, y, z, speed));
     }
 }
