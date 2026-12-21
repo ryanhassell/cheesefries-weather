@@ -40,9 +40,15 @@ abstract class SummitDeckMixin {
         cheesefries$summit.prepare(scene, key);
     }
 
-    @ModifyExpressionValue(method = {"mapDeck", "deckCells"}, at = @At(value = "INVOKE", target =
-            "Lorg/realisticworldgen/client/clouds/map/TileMapView;wordsCopy()[I"), require = 3, allow = 3)
+    @ModifyExpressionValue(method = "mapDeck", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/clouds/map/TileMapView;wordsCopy()[I"), require = 2, allow = 2)
     private int[] cheesefries$clearance(int[] words, @Local(argsOnly = true) SkyTileGrid.TileKey key) {
         return cheesefries$summit.adjust(key, words, map);
+    }
+
+    @ModifyExpressionValue(method = "deckCells", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/clouds/map/TileMapView;wordsCopy()[I"), require = 1, allow = 1)
+    private int[] cheesefries$puffyClearance(int[] words, @Local(argsOnly = true) SkyTileGrid.TileKey key) {
+        return cheesefries$summit.adjust(key, words, map, true);
     }
 }

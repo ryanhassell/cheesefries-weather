@@ -1,12 +1,14 @@
 package org.cheesefries.weather;
 
 import org.realisticworldgen.client.clouds.GroundSnapshot;
+import org.realisticworldgen.client.clouds.LodPolicy;
 import org.realisticworldgen.client.clouds.SceneSnapshot;
 import org.realisticworldgen.client.clouds.SkyTileGrid;
 import org.realisticworldgen.client.clouds.SkyTileGrid.TileKey;
 import org.realisticworldgen.client.clouds.gpu.CloudWorker;
 import org.realisticworldgen.client.clouds.map.CloudMap;
 import org.realisticworldgen.client.clouds.map.MapLevels;
+import org.realisticworldgen.client.clouds.style.b.PuffyVoxeliser;
 import org.realisticworldgen.planet.atmosphere.CloudGeometry;
 
 import java.util.Arrays;
@@ -25,27 +27,34 @@ public final class SummitClearance {
     private static final int CELLS = CloudMap.tileCells(0);
     private static final double CELL = CloudMap.cellSize(0);
     private static final int MAX_JOIN_DEPTH = 128 / 4; // Map heights use four-block units.
+    private static final int MAX_MIXED_DEPTH = 192 / 4;
+    private static final double COARSE_RANGE = PuffyVoxeliser.LOD_DIST[0] * LodPolicy.HYSTERESIS;
     private static final double DATUM = CloudGeometry.SEA_Y + CloudGeometry.CLEARANCE;
+    private final SummitTerrain terrain = new SummitTerrain();
+    private final double[] measured = new double[N * N];
     private final double[] grid = new double[N * N];
     private final LinkedHashMap<TileKey, Long> applied = new LinkedHashMap<>();
     private final int[] original = new int[CELLS * CELLS];
     private final BitSet edgeJoins = new BitSet(CELLS * CELLS);
     private TileKey active;
+    private double cameraX, cameraZ;
 
-    /** The terrain capture belongs to one job. Retain only the small reusable height grid. */
+    /** Never retain the scene or read terrain outside the current capture. */
     public void prepare(SceneSnapshot scene, TileKey key) {
         active = null;
         if (scene == null || key == null) return;
+        terrain.begin(scene);
         GroundSnapshot ground = scene.ground();
         if (ground.knownChunks() == 0) return;
         var drift = scene.view().drift(key.group());
+        cameraX = scene.view().camX() - drift.x() - key.tx() * (double) SkyTileGrid.TILE;
+        cameraZ = scene.view().camZ() - drift.z() - key.tz() * (double) SkyTileGrid.TILE;
         double x = key.tx() * (double) SkyTileGrid.TILE + drift.x() - PAD * STEP;
         double z = key.tz() * (double) SkyTileGrid.TILE + drift.z() - PAD * STEP;
         // The finished mesh follows the wind before the next rebuild is allowed.
         // Test its path, rather than permanently carrying a peak in cloud space.
         double vx = scene.wind(key.group(), 0) * CloudWorker.DIRTY_FLOOR_TICKS;
         double vz = scene.wind(key.group(), 1) * CloudWorker.DIRTY_FLOOR_TICKS;
-        double len2 = vx * vx + vz * vz;
         double west = x + Math.min(0, vx), east = x + Math.max(0, vx);
         double north = z + Math.min(0, vz), south = z + Math.max(0, vz);
         // Read each candidate chunk once, projecting only elevated terrain onto nearby nodes.
@@ -59,20 +68,42 @@ public final class SummitClearance {
         for (int cz = z0; cz <= z1; cz++) for (int cx = x0; cx <= x1; cx++) {
             double wx = cx * 16.0 + 8, wz = cz * 16.0 + 8;
             double y = ground.groundY(wx, wz);
-            if (!(y > CloudGeometry.SEA_Y) || y > CloudGeometry.TOP_Y + 1) continue;
-            int from = Math.max(0, (int) Math.ceil((wx - east - r) / STEP));
-            int to = Math.min(N - 1, (int) Math.floor((wx - west + r) / STEP));
-            for (int j = Math.max(0, (int) Math.ceil((wz - south - r) / STEP)); j < N && j * STEP <= wz - north + r; j++) {
-                double dz = wz - z - j * STEP;
-                for (int i = from; i <= to; i++) {
-                    double dx = wx - x - i * STEP;
-                    int n = j * N + i;
-                    if (grid[n] >= y + CloudGeometry.CLEARANCE) continue;
-                    double t = len2 > 0 ? Math.clamp((dx * vx + dz * vz) / len2, 0, 1) : 0;
-                    double rx = dx - vx * t, rz = dz - vz * t;
-                    grid[n] = CloudRelief.lift(grid[n], DATUM, y, rx * rx + rz * rz);
-                    if (grid[n] > DATUM) active = key;
-                }
+            terrain.observe(cx, cz, y);
+            if (y > CloudGeometry.SEA_Y && y <= CloudGeometry.TOP_Y + 1)
+                project(key, x, z, vx, vz, wx, wz, y, 1);
+        }
+        if (terrain.missingCount() == 0) return;
+
+        // Fade only the excess above surviving terrain. Always blend against the
+        // same real grid so overlapping missing peaks cannot reinforce each other.
+        System.arraycopy(grid, 0, measured, 0, grid.length);
+        for (int k = 0; k < terrain.missingCount(); k++) {
+            project(key, x, z, vx, vz, terrain.chunkX(k) * 16.0 + 8, terrain.chunkZ(k) * 16.0 + 8,
+                    terrain.height(k), terrain.weight(k));
+        }
+    }
+
+    private void project(TileKey key, double x, double z, double vx, double vz, double wx, double wz,
+                         double y, double weight) {
+        int r = CloudRelief.OUTER;
+        double len2 = vx * vx + vz * vz;
+        double west = x + Math.min(0, vx), east = x + Math.max(0, vx);
+        double north = z + Math.min(0, vz), south = z + Math.max(0, vz);
+        int from = Math.max(0, (int) Math.ceil((wx - east - r) / STEP));
+        int to = Math.min(N - 1, (int) Math.floor((wx - west + r) / STEP));
+        for (int j = Math.max(0, (int) Math.ceil((wz - south - r) / STEP)); j < N && j * STEP <= wz - north + r; j++) {
+            double dz = wz - z - j * STEP;
+            for (int i = from; i <= to; i++) {
+                double dx = wx - x - i * STEP;
+                int n = j * N + i;
+                if (grid[n] >= y + CloudGeometry.CLEARANCE) continue;
+                double t = len2 > 0 ? Math.clamp((dx * vx + dz * vz) / len2, 0, 1) : 0;
+                double rx = dx - vx * t, rz = dz - vz * t;
+                double floor = CloudRelief.lift(grid[n], DATUM, y, rx * rx + rz * rz);
+                if (floor <= grid[n]) continue;
+                if (weight < 1) floor = measured[n] + weight * (floor - measured[n]);
+                grid[n] = Math.max(grid[n], floor);
+                active = key;
             }
         }
     }
@@ -84,7 +115,7 @@ public final class SummitClearance {
         long drawn = applied.getOrDefault(key, 0L);
         if (active == null) return drawn != 0;
         int level = (int) (drawn & 3);
-        return scan(key, level, null, map) != drawn;
+        return scan(key, level, null, map, (drawn & 4) != 0) != drawn;
     }
 
     /** Called on the detached words only. A coarse voxel must clear the highest fine cell it covers. */
@@ -93,6 +124,10 @@ public final class SummitClearance {
     }
 
     public int[] adjust(TileKey key, int[] words, CloudMap map) {
+        return adjust(key, words, map, false);
+    }
+
+    public int[] adjust(TileKey key, int[] words, CloudMap map, boolean puffy) {
         if (!key.equals(active)) {
             applied.remove(key);
             return words;
@@ -101,7 +136,7 @@ public final class SummitClearance {
         while (level < CloudMap.LEVELS - 1 && (CELLS * CELLS >> (2 * level)) > words.length) level++;
         edgeJoins.clear();
         System.arraycopy(words, 0, original, 0, words.length);
-        long signature = scan(key, level, words, map);
+        long signature = scan(key, level, words, map, puffy);
         if (signature != 0) join(words, CELLS >> level, level);
         if (signature == 0) applied.remove(key);
         else applied.put(key, signature);
@@ -120,20 +155,48 @@ public final class SummitClearance {
         return MapLevels.quantise(CloudMap.toUnits(floor - 20 + group * 8), level);
     }
 
-    // Sample the adjacent tile at our own resolution. No dependency on which mesh
-    // the worker builds first, and no edits to the other tile or retained map.
-    private int edgeTop(CloudMap map, TileKey key, int level, int i, int j, int w, int base) {
-        int raised = liftedBase(key.group(), level, i, j);
-        if (raised <= base) return 0;
+    // The adjacent B tile can retain one coarser level down to its hysteresis
+    // threshold. Use the camera in cloud space so a drifting grid tests the
+    // correct edge. Do not depend on which tile the worker builds first.
+    private boolean mayCoarsen(int i, int j, int side) {
+        double across, along;
+        if (i < 0 || i == side) {
+            across = i < 0 ? cameraX : SkyTileGrid.TILE - cameraX;
+            along = cameraZ;
+        } else {
+            across = j < 0 ? cameraZ : SkyTileGrid.TILE - cameraZ;
+            along = cameraX;
+        }
+        double outside = Math.max(0, Math.max(-along, along - SkyTileGrid.TILE));
+        return across > 0 && across * across + outside * outside > COARSE_RANGE * COARSE_RANGE;
+    }
+
+    private int edgeTop(CloudMap map, TileKey key, int level, int i, int j, int w, int base, boolean puffy) {
         int side = CELLS >> level;
-        int other = map.wordAt(key.group(), level, key.tx() * side + i, key.tz() * side + j);
-        // An already terrain-aligned neighbour can still expose a slit after
-        // voxel relief, even when the map heights overlap by one layer.
-        if (!MapLevels.isOn(other) || raised < MapLevels.base(other)) return 0;
+        int x = key.tx() * side + i, z = key.tz() * side + j;
+        int raised = liftedBase(key.group(), level, i, j);
+        // Only the first B transition falls inside the terrain capture. It is
+        // 0 to 1 normally and 1 to 2 on Low. A parent uses the highest of its
+        // four children, including terrain one cell back from the seam.
+        int parent = puffy && level < 2 && mayCoarsen(i, j, side)
+                ? liftedBase(key.group(), level + 1, i >> 1, j >> 1) : 0;
+        if (Math.max(raised, parent) <= base) return 0;
+        int other = map.wordAt(key.group(), level, x, z);
+        if (!MapLevels.isOn(other) || MapLevels.top(w) <= MapLevels.base(other)
+                || MapLevels.top(other) <= MapLevels.base(w)) return 0;
+        if (parent > raised && parent >= MapLevels.base(other) && parent - base < MAX_JOIN_DEPTH) {
+            // Arithmetic shift also selects the correct parent west/north of zero.
+            int coarse = map.wordAt(key.group(), level + 1, x >> 1, z >> 1);
+            if (MapLevels.isOn(coarse) && parent >= MapLevels.base(coarse)) {
+                // Leave room for relief on both faces and coarse voxel rounding.
+                return Math.min(base + MAX_MIXED_DEPTH, parent + (parent - base) + 32 / 4);
+            }
+        }
+        if (raised <= base || raised < MapLevels.base(other)) return 0;
         return joinedTop(other, w, raised, base, Math.max(4, MapLevels.layerUnits(level)));
     }
 
-    private long scan(TileKey key, int level, int[] words, CloudMap map) {
+    private long scan(TileKey key, int level, int[] words, CloudMap map, boolean puffy) {
         int side = CELLS >> level;
         long hash = 0;
         for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
@@ -144,10 +207,10 @@ public final class SummitClearance {
             int top = MapLevels.top(w);
             if (base > MapLevels.base(w)) top = Math.max(top, base + Math.max(2, MapLevels.layerUnits(level)));
             if (map != null) {
-                if (i == 0) top = Math.max(top, edgeTop(map, key, level, -1, j, w, base));
-                if (i == side - 1) top = Math.max(top, edgeTop(map, key, level, side, j, w, base));
-                if (j == 0) top = Math.max(top, edgeTop(map, key, level, i, -1, w, base));
-                if (j == side - 1) top = Math.max(top, edgeTop(map, key, level, i, side, w, base));
+                if (i == 0) top = Math.max(top, edgeTop(map, key, level, -1, j, w, base, puffy));
+                if (i == side - 1) top = Math.max(top, edgeTop(map, key, level, side, j, w, base, puffy));
+                if (j == 0) top = Math.max(top, edgeTop(map, key, level, i, -1, w, base, puffy));
+                if (j == side - 1) top = Math.max(top, edgeTop(map, key, level, i, side, w, base, puffy));
             }
             if (base == MapLevels.base(w) && top == MapLevels.top(w)) continue;
             if (words != null) {
@@ -158,7 +221,8 @@ public final class SummitClearance {
             }
             hash = hash * 1000003 + 65536L * p + 256L * base + top;
         }
-        return (hash << 2) | level;
+        // Recheck terrain with the same mesher and resolution on later MAP jobs.
+        return (hash << 3) | (puffy ? 4 : 0) | level;
     }
 
     // A raised underside can leave a slit above its lower neighbour. Test the

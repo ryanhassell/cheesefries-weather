@@ -16,25 +16,44 @@ public final class PrecipitationEdge {
 
     // WG consumes its own wind once at prepare. Match its extraction, even if a
     // newer sample arrives meanwhile. Skipped frames must not keep a world alive.
-    private record Frame(WeakReference<Object> level, RainColumnWind.Offset slope) {}
+    private record Frame(WeakReference<Object> level, RainColumnWind.Offset slope, float gain) {}
     private final WeakHashMap<WeatherRenderState, Frame> frames = new WeakHashMap<>();
     private RainColumnWind.Offset slope;
     private List<ColumnInstance> rain;
+    private float rainGain = 1;
+
+    // particle.fsh drops fragments below .1 after multiplying vertex and texture alpha.
+    // A receding local shower can still be active at .053 displayed intensity. Lift only
+    // the low end, smoothly rejoining vanilla at .25 without boosting moderate rain.
+    private static float lightRainGain(float intensity) {
+        if (!(intensity > 0 && intensity < .25f)) return 1;
+        float t = 1 - 4 * intensity;
+        return 1 + 3 * t * t * t;
+    }
+
+    public synchronized void discard(WeatherRenderState state) {
+        frames.remove(state);
+    }
 
     public synchronized void capture(WeatherRenderState state, Object level, double windX, double windZ) {
-        if (windX == 0 && windZ == 0) {
+        float gain = lightRainGain(state.intensity);
+        boolean calm = windX == 0 && windZ == 0;
+        if (calm && gain == 1) {
             frames.remove(state);
             return;
         }
         // At radius <= 10 even the full 20-block column at 60 degrees is
         // below WG's 40-block cap, so one block gives the slope of every quad.
-        frames.put(state, new Frame(new WeakReference<>(level), RainColumnWind.top(windX, windZ, 1, 0, true)));
+        var tilt = calm ? null : RainColumnWind.top(windX, windZ, 1, 0, true);
+        frames.put(state, new Frame(new WeakReference<>(level), tilt, gain));
     }
 
     public synchronized void begin(WeatherRenderState state, Object level) {
         Frame frame = frames.remove(state);
-        slope = frame != null && frame.level.refersTo(level) ? frame.slope : null;
-        rain = slope == null ? null : state.rainColumns;
+        if (frame != null && !frame.level.refersTo(level)) frame = null;
+        slope = frame == null ? null : frame.slope;
+        rainGain = frame == null ? 1 : frame.gain;
+        rain = frame == null ? null : state.rainColumns;
     }
 
     public float widthX() { return widthX; }
@@ -69,6 +88,7 @@ public final class PrecipitationEdge {
         double length = Math.sqrt(x * x + z * z);
         widthX = length > 0 ? (float) (-z / length) : 0;
         widthZ = length > 0 ? (float) (x / length) : 0;
+        if (rainGain != 1 && columns == rain) original *= rainGain;
         float opacity = alpha(original, Math.abs(x), Math.abs(z), radius);
         if (slope == null || columns != rain || opacity == 0) return opacity;
         // The original fade protects the grid centre at the foot of the

@@ -49,7 +49,7 @@ abstract class PrecipitationEdgeMixin {
             var sample = AtmosphereView.player().camera();
             cheesefries$edge.capture(state, level, sample.windX(), sample.windZ());
         } else {
-            cheesefries$edge.capture(state, level, 0, 0);
+            cheesefries$edge.discard(state);
         }
     }
 
