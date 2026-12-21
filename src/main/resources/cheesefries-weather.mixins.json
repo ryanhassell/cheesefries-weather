@@ -26,6 +26,7 @@
     "StormTransitionMixin",
     "UnderwaterFogMixin",
     "WaterTravelMixin",
+    "HorizonDeckMixin",
     "WindLeafMixin",
     "WindSurveyMixin"
   ],
