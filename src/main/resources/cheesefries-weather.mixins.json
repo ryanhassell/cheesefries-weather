@@ -21,6 +21,7 @@
     "PrecipitationEdgeMixin",
     "RainVeilMixin",
     "LocalSampleAccess",
+    "NightSkyMixin",
     "SleetMixin",
     "RippleSurfaceMixin",
     "RiverLeafMixin",

@@ -23,6 +23,7 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
     private double riverWindX, riverWindZ, lodgedShare;
 
     @Override public void onInitializeClient() {
+        ConstellationJournal.install();
         WeatherVisuals.install(this);
         Runnable resetSky = AtmosphereSkyAccess::cheesefries$forgetSky;
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(levelChange(resetSky));

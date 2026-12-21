@@ -1,0 +1,7 @@
+{
+  "weather.constellations.seek": "Sweep the night sky",
+  "weather.constellations.hold": "Hold steady",
+  "weather.constellations.new": "Discovered  ·  %1$s / %2$s",
+  "weather.constellations.session": "This session only  ·  %1$s / %2$s",
+  "weather.constellations.count": "Constellations  ·  %1$s / %2$s"
+}

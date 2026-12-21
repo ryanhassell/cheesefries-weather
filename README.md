@@ -1,21 +1,51 @@
-# Cheesefries’ Weather & Effects 0.1.68
+# Cheesefries’ Weather & Effects 0.1.69
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
-Selected surface cells in breaking rapids pick up stable highlights. Exposed sides of the same cell can share its tint. Fog combines cloud, ground and sea observations while respecting existing visibility limits. Carried leaves follow gusts and lose height faster when wet. World Generator routes eligible leaves near water into its existing river behavior. Other carried leaves stop on landing or at fluid height.
+Explore the Overworld after dark to see a faint band of stars and dust across the sky. Rain dims the stars. On clear nights, watch for a shooting star anywhere in the sky. At normal game speed, one appears at a varying time in each 56-second window and lasts 0.55 to 0.85 seconds.
+
+## Finding constellations
+
+On a clear Overworld night, look for three bright stars in a short row. They form Orion’s belt. You can see the stars with the naked eye as the sky turns. A **Telescope** from World Generator reveals the lines between them and records your discoveries. A vanilla spyglass cannot identify patterns.
+
+- **Handheld.** Stack a Brass Hand Lens, a brass ingot and a silver ingot in one crafting column, top to bottom. In first person, hold **Use** to look through the telescope.
+- **Mounted.** Use the telescope on a Telescope Stand to mount it. With your main hand empty, hold **Use** on the stand and look up. Release to stop viewing. Sneak and use the stand with an empty hand to retrieve the telescope.
+- **Focus.** Start at 8× to see the whole pattern. Sneak while viewing for a closer 20× look.
+
+### Discovery journal
+
+Keep the HUD visible and sweep the sky slowly. When faint lines appear, center the figure and hold steady until the bar fills, about 0.7 seconds at normal speed. The telescope shows the name and your discovery count. Rain interrupts observation.
+
+There are 12 patterns to find. The six inspired by Earth’s sky use fictional positions and scales.
+
+- **Real sky patterns** include Orion, the Big Dipper, Cassiopeia, Lyra, the Northern Cross and the Sickle of Leo.
+- **Fictional patterns** include the Leaping Salmon, the Pickaxe, the Lantern, the Sailboat, the Sea Turtle and the Mask. Look for the Mask’s uneven square eyes and crooked grin.
+
+The client saves discoveries in `config/cheesefries-weather/constellations/`, separately for each player and singleplayer world or multiplayer server address. If the journal says **This session only**, new discoveries will be lost when you disconnect.
+
+## Night sky settings
+
+Both effects are on by default. Edit `config/cheesefries-weather.properties` in your Minecraft instance and restart the client to apply changes.
+
+- Set `shootingStars=false` to keep the star field and constellation discovery without meteors.
+- Set `nightSky=false` to restore vanilla stars and disable meteors and constellation discovery. Your saved discoveries stay on disk.
+
+## Weather and water
+
+Gusts carry fallen leaves, which drop faster when wet and can drift downstream. Breaking rapids catch the light. Cloud cover, ground conditions and sea mist affect visibility.
 
 ## Install
 
-Install this client extension with Core 0.14.68 and World Generator 0.15.68. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.69 and World Generator 0.15.69. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.68.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.69.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.68 and Mobs 0.62.68 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.69 and Mobs 0.62.69 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.68 · World Generator 0.15.68 · Biomes 0.6.68 · Mobs 0.62.68 · Weather & Effects 0.1.68
+Core 0.14.69 · World Generator 0.15.69 · Biomes 0.6.69 · Mobs 0.62.69 · Weather & Effects 0.1.69
