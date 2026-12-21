@@ -20,9 +20,11 @@ public final class SummitClearance {
     private static final int N = SkyTileGrid.TILE / STEP + 1;
     private static final int CELLS = CloudMap.tileCells(0);
     private static final double CELL = CloudMap.cellSize(0);
+    private static final int MAX_JOIN_DEPTH = 96 / 4; // Map heights use four-block units.
     private static final double DATUM = CloudGeometry.SEA_Y + CloudGeometry.CLEARANCE;
     private final double[] grid = new double[N * N];
     private final LinkedHashMap<TileKey, Long> applied = new LinkedHashMap<>();
+    private final int[] original = new int[CELLS * CELLS];
     private TileKey active;
 
     /** The terrain capture belongs to one job. Retain only the small reusable height grid. */
@@ -88,7 +90,9 @@ public final class SummitClearance {
         }
         int level = 0;
         while (level < CloudMap.LEVELS - 1 && (CELLS * CELLS >> (2 * level)) > words.length) level++;
+        System.arraycopy(words, 0, original, 0, words.length);
         long signature = scan(key, level, words, null);
+        if (signature != 0) join(words, CELLS >> level, level);
         if (signature == 0) applied.remove(key);
         else applied.put(key, signature);
         // MAP jobs are sliced. Entries for tiles outside later slices cannot grow without bound.
@@ -116,6 +120,37 @@ public final class SummitClearance {
             hash = hash * 1000003 + 256L * p + base;
         }
         return (hash << 2) | level;
+    }
+
+    // A raised underside can leave a slit above its lower neighbour. Test the
+    // original slabs for connectivity so a repaired top cannot spread the lift.
+    private void join(int[] words, int side, int level) {
+        // Allow 16 blocks for the pillow relief in B, or one coarse layer.
+        int overlap = Math.max(4, MapLevels.layerUnits(level));
+        for (int p = 0; p < words.length; p++) {
+            int base = MapLevels.base(words[p]);
+            if (base <= MapLevels.base(original[p])) continue;
+            int x = p % side;
+            if (x > 0) extend(words, p, p - 1, base, overlap);
+            if (x + 1 < side) extend(words, p, p + 1, base, overlap);
+            if (p >= side) extend(words, p, p - side, base, overlap);
+            if (p + side < words.length) extend(words, p, p + side, base, overlap);
+        }
+    }
+
+    private void extend(int[] words, int p, int q, int base, int overlap) {
+        int w = words[q], lower = MapLevels.base(w);
+        if (!MapLevels.isOn(w) || lower >= base) return;
+        // Keep separate decks and existing overlaps of at least eight blocks.
+        int oldTop = MapLevels.top(original[q]);
+        if (oldTop <= MapLevels.base(original[p]) || MapLevels.top(original[p]) <= MapLevels.base(original[q])
+                || oldTop >= base + 2) return;
+        // B also cuts into the tops of deeper slabs. Allow an extra step of
+        // relief, capped at 96 blocks total. Avoid walls over isolated cliffs.
+        int rise = base - lower;
+        if (rise >= MAX_JOIN_DEPTH) return;
+        int top = Math.min(base + Math.max(overlap, rise), lower + MAX_JOIN_DEPTH);
+        if (top > MapLevels.top(w)) words[q] = MapLevels.withHeights(w, lower, top);
     }
 
     private double height(int i, int j) {

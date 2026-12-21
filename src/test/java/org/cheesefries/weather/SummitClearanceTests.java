@@ -73,6 +73,64 @@ class SummitClearanceTests {
         assertEquals(reads, cache.reads());
     }
 
+    @Test void lateTerrainKeepsTheOvercastDeckJoinedAcrossSlopes() {
+        var key = new SkyTileGrid.TileKey(0, 0, 0);
+        var helper = new SummitClearance();
+        var cache = new GroundSnapshot.Cache(2200);
+        var terrain = cache.capture((x, z) -> Math.max(63, 320 - 12 * Math.max(Math.abs(x - 22), Math.abs(z - 22))),
+                360, 360, 20);
+        long reads = cache.reads();
+        helper.prepare(scene(terrain, 0), key);
+        for (int level = 0; level <= 1; level++) {
+            int n = CloudMap.tileCells(level);
+            int[] words = new int[n * n];
+            Arrays.fill(words, MapLevels.word(true, true, 38, 50, 57));
+            helper.adjust(key, words);
+            int center = (int) (360 / CloudMap.cellSize(level));
+            assertTrue(CloudMap.toY(MapLevels.base(words[center * n + center])) > 350);
+            for (int i = 0; i < words.length; i++) {
+                int w = words[i];
+                assertTrue(MapLevels.isScud(w));
+                assertEquals(57, MapLevels.stamp(w));
+                assertTrue(MapLevels.top(w) - MapLevels.base(w) <= 24);
+                if (i % n > 0) assertJoined(w, words[i - 1]);
+                if (i >= n) assertJoined(w, words[i - n]);
+            }
+        }
+        assertEquals(reads, cache.reads());
+    }
+
+    private static void assertJoined(int a, int b) {
+        int top = Math.min(MapLevels.top(a), MapLevels.top(b));
+        int base = Math.max(MapLevels.base(a), MapLevels.base(b));
+        assertTrue(top > base, () -> "disconnected at " + base + " above " + top);
+    }
+
+    @Test void aLiftDoesNotBridgeClearAirSeparateSlabsOrRowEnds() {
+        var key = new SkyTileGrid.TileKey(0, 0, 0);
+        var helper = new SummitClearance();
+        var g = new GroundSnapshot.Cache().capture((x, z) -> 220, 8, 360, 5);
+        helper.prepare(scene(g, 0), key);
+        int n = CloudMap.tileCells(0), p = 30 * n;
+        int[] words = new int[n * n];
+        int low = MapLevels.word(true, false, 38, 48, 1);
+        int high = MapLevels.word(true, true, 50, 54, 2);
+        words[p] = high;
+        words[p - 1] = high; // opposite edge of the previous row
+        words[p + 11] = high; // separate slabs at the slope
+        words[p + 12] = low;
+        words[p + n] = MapLevels.word(false, false, 0, 0, 3);
+        int[] alone = words.clone();
+        alone[p + 11] = 0;
+        helper.adjust(key, alone);
+        helper.adjust(key, words);
+        assertTrue(MapLevels.base(words[p]) > MapLevels.base(high));
+        assertEquals(high, words[p - 1]);
+        assertTrue(MapLevels.base(words[p + 11]) > MapLevels.top(alone[p + 12]));
+        assertEquals(alone[p + 12], words[p + 12]);
+        assertEquals(MapLevels.word(false, false, 0, 0, 3), words[p + n]);
+    }
+
     @Test void heldTileClearsTheWindPathWithoutLiftingTheOppositeSide() {
         var peak = new GroundSnapshot.Cache().capture((i, j) -> i == 22 && j == 22 ? 585 : 63, 360, 360, 5);
         var wind = new Sky() {
