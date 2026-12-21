@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.42
+# Cheesefries’ Weather & Effects 0.1.43
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,16 +6,16 @@ Selected surface cells in breaking rapids pick up stable highlights. Exposed sid
 
 ## Install
 
-Install this client extension with Core 0.14.42 and World Generator 0.15.42. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.43 and World Generator 0.15.43. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.42.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.43.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.42 and Mobs 0.62.42 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.43 and Mobs 0.62.43 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.42 · World Generator 0.15.42 · Biomes 0.6.42 · Mobs 0.62.42 · Weather & Effects 0.1.42
+Core 0.14.43 · World Generator 0.15.43 · Biomes 0.6.43 · Mobs 0.62.43 · Weather & Effects 0.1.43
