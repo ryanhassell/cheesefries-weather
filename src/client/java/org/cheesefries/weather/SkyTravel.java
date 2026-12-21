@@ -38,6 +38,12 @@ public final class SkyTravel {
         return survey(now, state, true);
     }
 
+    // Runoff belongs to the site being left. A distant destination need not be
+    // loaded or covered yet, but the previous window still tells us how to wrap.
+    public boolean leftRainSite(AtmosphereNow now, Air.State state) {
+        return now.ready() && moved(now, state.x, state.y, state.z, null, false);
+    }
+
     // Vanilla levels have no atmosphere windows or wrapped coordinates. Their
     // shelter, depth and bed readings depend only on the destination chunk.
     public boolean needsShelterSurvey(AtmosphereNow now, Air.State state) {
@@ -45,7 +51,8 @@ public final class SkyTravel {
     }
 
     private boolean survey(AtmosphereNow now, Air.State state, boolean requireFrame) {
-        boolean arrival = moved(now, state.x, state.y, state.z, state.level, requireFrame);
+        boolean arrival = moved(requireFrame ? now : AtmosphereNow.EMPTY, state.x, state.y, state.z,
+                state.level, requireFrame);
         waterArrival = arrival && submerged && state.underwater;
         submerged = state.underwater;
         return arrival;
@@ -65,10 +72,10 @@ public final class SkyTravel {
         double dx = x - this.x, dy = y - this.y, dz = z - this.z;
         // Match the 26.3 position packet's long move boundary. A wrapped seam is local travel.
         boolean jump = dx * dx + dy * dy + dz * dz > 64 * 64;
-        if (jump && requireFrame) {
-            if (!(now.staleFactor() > 0) || !covered(now, x, z)) return false;
+        if (jump && requireFrame && (!(now.staleFactor() > 0) || !covered(now, x, z))) return false;
+        if (jump && now.ready()) {
             var frame = now.alpha() > 0 ? now.frameB() : now.frameA();
-            if (frame.topology() == Topology.WRAPPED) {
+            if (frame != null && frame.topology() == Topology.WRAPPED) {
                 dx = Math.IEEEremainder(dx, frame.globalCellsX() * frame.cellWidth());
                 dz = Math.IEEEremainder(dz, frame.globalCellsZ() * frame.cellWidth());
                 jump = dx * dx + dy * dy + dz * dz > 64 * 64;
@@ -96,7 +103,7 @@ public final class SkyTravel {
         if (!(width > 0) || !Double.isFinite(width)) return false;
         double col = (x - frame.blockX(frame.originX())) / width + .5;
         double row = (z - frame.blockZ(frame.originZ())) / width + .5;
-        if (frame.topology() == Topology.WRAPPED) {
+        if (frame != null && frame.topology() == Topology.WRAPPED) {
             col -= Math.floor(col / frame.globalCellsX()) * frame.globalCellsX();
             row -= Math.floor(row / frame.globalCellsZ()) * frame.globalCellsZ();
         }

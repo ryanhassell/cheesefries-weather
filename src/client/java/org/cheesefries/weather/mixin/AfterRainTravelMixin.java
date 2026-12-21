@@ -27,6 +27,7 @@ import org.spongepowered.asm.mixin.injection.Slice;
 abstract class AfterRainTravelMixin {
     @Shadow private double landing;
     @Unique private final SkyTravel cheesefries$canopy = new SkyTravel();
+    @Unique private long cheesefries$arrival = Long.MIN_VALUE;
 
     @Shadow static double landingRain(Air.State state) { throw new AssertionError(); }
 
@@ -35,7 +36,15 @@ abstract class AfterRainTravelMixin {
     @Redirect(method = "want", at = @At(value = "FIELD", ordinal = 0,
             target = "Lorg/realisticworldgen/client/Air$State;rain:F"))
     private float cheesefries$wetRain(Air.State state) {
-        return (float) landingRain(state);
+        return (float) cheesefries$siteRain(state);
+    }
+
+    // Air runs before AtmosphereView updates its camera. The first sample
+    // after a long move can still be the rain the player just left.
+    @Redirect(method = "want", at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/AfterRain;landingRain(Lorg/realisticworldgen/client/Air$State;)D"))
+    private double cheesefries$siteRain(Air.State state) {
+        return state.localWeather && state.time == cheesefries$arrival ? 0 : landingRain(state);
     }
 
     // ClientLevel.hasChunkAt also accepts empty client chunks. Ignore those
@@ -122,8 +131,13 @@ abstract class AfterRainTravelMixin {
     @ModifyExpressionValue(method = "beginTick", require = 0, at = @At(value = "INVOKE",
             target = "Lorg/realisticworldgen/client/Air$SurveyClock;changed(Lorg/realisticworldgen/client/Air$State;)Z"))
     private boolean cheesefries$canopyChanged(boolean changed, Air.State state) {
-        if (changed) cheesefries$canopy.clear();
+        if (changed) {
+            cheesefries$canopy.clear();
+            cheesefries$arrival = Long.MIN_VALUE;
+        }
         var now = state.localWeather ? AtmosphereView.player() : AtmosphereNow.EMPTY;
-        return cheesefries$canopy.needsSurvey(now, state) || changed;
+        if (!cheesefries$canopy.leftRainSite(now, state)) return changed;
+        cheesefries$arrival = state.time;
+        return true;
     }
 }

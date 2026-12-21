@@ -183,4 +183,56 @@ class AfterRainEdgeTests {
             assertTrue(scene.reads.isEmpty());
         }
     }
+
+    @Test void departureRainCannotRestartTheWetTimerBeforeTheNewCameraTick() throws Exception {
+        crossDryBorder(8);
+    }
+
+    @Test void runoffCannotFollowAPositionOutsideTheOldWeatherWindow() throws Exception {
+        crossDryBorder(4);
+    }
+
+    private static void crossDryBorder(int width) throws Exception {
+        var h = handlers();
+        var changed = h.getClass().getDeclaredMethod("cheesefries$canopyChanged", boolean.class, Air.State.class);
+        var rain = h.getClass().getDeclaredMethod("cheesefries$wetRain", Air.State.class);
+        changed.setAccessible(true);
+        rain.setAccessible(true);
+
+        var frame = window(Topology.BOUNDED, 0, width);
+        var values = AtmosphereNow.Player.CALM.toVector();
+        values[0] = .8f;
+        var wet = AtmosphereNow.Player.of(values);
+        var old = new AtmosphereNow(true, 42, 1, 99, 99, 0, 1, 1, false,
+                frame, frame, 0, 0, wet, wet, List.of(), List.of());
+        var state = new Air.State();
+        state.x = -128;
+        state.time = 99;
+        try {
+            AtmosphereView.publishForTest(old);
+            AtmosphereFacade.apply(state, old);
+            assertEquals(true, changed.invoke(h, true, state));
+            assertTrue((float) rain.invoke(h, state) > .4f);
+
+            // Air.voice and Air.want both precede the new camera update.
+            state.x = 128;
+            state.time++;
+            assertEquals(width == 8, CameraRain.covered(old, state.x, 0));
+            assertEquals(true, changed.invoke(h, false, state));
+            assertEquals(false, changed.invoke(h, false, state));
+            assertEquals(0f, rain.invoke(h, state));
+
+            // The timer can start again as soon as the destination reports rain.
+            var destination = window(Topology.BOUNDED, 4, 4);
+            var fresh = new AtmosphereNow(true, 42, 1, 100, 100, 0, 1, 1, false,
+                    destination, destination, 0, 0, wet, wet, List.of(), List.of());
+            AtmosphereView.publishForTest(fresh);
+            AtmosphereFacade.apply(state, fresh);
+            state.time++;
+            assertEquals(false, changed.invoke(h, false, state));
+            assertTrue((float) rain.invoke(h, state) > .4f);
+        } finally {
+            AtmosphereView.publishForTest(AtmosphereNow.EMPTY);
+        }
+    }
 }
