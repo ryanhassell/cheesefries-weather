@@ -61,6 +61,29 @@ class CloudImmersionCoverageTests {
         assertArrayEquals(new double[]{1, 1, 1}, apply(1, 1, 1, 0, 0));
     }
 
+    @Test void togglingCloudsReleasesOnlyTheInvisibleSlabAndRestoresItOnReturn() {
+        var sky = new AtmosphereSkyMapping.Smoother();
+        double rain = .8;
+        double rainOnly = 1 / (1 / WeatherSampler.CLEAR_VISIBILITY + rain / 220);
+        for (boolean visible : new boolean[]{true, false, true}) {
+            CloudAltitude.camera(visible, () -> {
+                double[] decks = apply(1, 1, 1, rain, 0);
+                double inside = visible ? 1 : 0;
+                assertArrayEquals(new double[]{inside, inside, inside}, decks);
+                // Inside the displayed low deck, outside towers and ground fog.
+                double visibility = 1 / (1 / rainOnly + decks[0] / 10);
+                var sample = new AtmosphereSkyMapping.Input(true, .8, .8, false, visibility,
+                        decks[0], 0, 0, CloudAltitude.display(136), 512);
+                for (int i = 0; i < 60; i++) sky.step(sample, Double.NaN, 1, 0);
+                assertEquals(inside, sky.cloudShare(), 1e-6);
+                assertEquals(visible ? 20 : rainOnly, sky.fogEnd(), 1e-6);
+                return new WeatherSample();
+            });
+            assertFalse(CloudAltitude.camera());
+            assertArrayEquals(new double[]{1, 1, 1}, apply(1, 1, 1, rain, 0));
+        }
+    }
+
     @Test void partialAndMixedWeatherFollowEachRenderedLayer() throws Exception {
         var ramp = WeatherSampler.class.getDeclaredMethod("coverIn", double.class);
         ramp.setAccessible(true);

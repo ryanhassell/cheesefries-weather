@@ -44,6 +44,7 @@ abstract class CloudImmersionMixin {
             @Local(name = "highRaw") double high, @Local(name = "rainI") double rain,
             @Local(name = "snowI") double snow) {
         if (low <= .45 || !CloudAltitude.camera()) return low;
+        if (CloudAltitude.decksHidden()) return 0;
         return cheesefries$visible(low, mid, high, rain, snow).lowCover;
     }
 
@@ -53,6 +54,7 @@ abstract class CloudImmersionMixin {
             @Local(name = "highRaw") double high, @Local(name = "rainI") double rain,
             @Local(name = "snowI") double snow) {
         if (mid <= .45 || !CloudAltitude.camera()) return mid;
+        if (CloudAltitude.decksHidden()) return 0;
         return cheesefries$visible(low, mid, high, rain, snow).midCover;
     }
 
@@ -62,6 +64,7 @@ abstract class CloudImmersionMixin {
             @Local(name = "midRaw") double mid, @Local(name = "rainI") double rain,
             @Local(name = "snowI") double snow) {
         if (high <= .45 || !CloudAltitude.camera()) return high;
+        if (CloudAltitude.decksHidden()) return 0;
         return cheesefries$visible(low, mid, high, rain, snow).highCover;
     }
 

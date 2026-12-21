@@ -21,7 +21,17 @@ public final class CloudAltitude {
     }
 
     public static WeatherSample camera(Supplier<WeatherSample> query) {
-        return ScopedValue.where(EYE, true).call(query::get);
+        return camera(true, query);
+    }
+
+    // OFF is still a camera query. Unbinding the scope would restore physical
+    // cloud immersion at the unshifted simulation height instead.
+    public static WeatherSample camera(boolean showDecks, Supplier<WeatherSample> query) {
+        return ScopedValue.where(EYE, showDecks).call(query::get);
+    }
+
+    public static boolean decksHidden() {
+        return EYE.isBound() && !EYE.get();
     }
 
     private static final double LIFT = 128;
