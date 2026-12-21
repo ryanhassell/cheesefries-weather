@@ -125,6 +125,12 @@ final class ParticleScene implements AutoCloseable {
     Object get() { return detail; }
     static long getGameTime(ClientLevel level) { return getInstance().tick; }
     static int getSkyDarken(ClientLevel level) { return 0; }
+    static boolean tornadoFunnelEnabled() { return getInstance().funnel; }
+    boolean funnel = true;
+    // The scene has no chunk cache. Supply a flat soil surface for the axis and skirt.
+    static TornadoSkirt.Surface sample(ClientLevel level, double x, double z) {
+        return TornadoSkirt.Surface.SOIL;
+    }
     static int tornadoLook() { return 4; }
     static boolean tornadoDebrisEnabled() { return true; }
     static List<VortexFeed.Item> feedItems() { return getInstance().vortices; }
@@ -160,6 +166,10 @@ final class ParticleScene implements AutoCloseable {
         }
         // Replace null ClientLevel receiver calls with equivalent static fixture queries.
         for (var method : node.methods) for (var insn : method.instructions.toArray()) {
+            if (type == TornadoParticles.class && insn instanceof MethodInsnNode call
+                    && call.owner.equals(node.name) && call.name.equals("sample")) {
+                call.owner = HERE;
+            }
             // The camera expression controls an early return inside the paired tick.
             if (type == RiverLeafParticle.class && method.name.equals("tick")
                     && insn instanceof MethodInsnNode call && call.name.equals("mainCamera")) {

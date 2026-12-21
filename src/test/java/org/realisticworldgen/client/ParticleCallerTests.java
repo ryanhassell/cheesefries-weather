@@ -97,6 +97,16 @@ class ParticleCallerTests {
             assertTrue(ctx.life > 20);
             ctx.counter[0]++;
         };
+        scene.detail = ParticleStatus.ALL;
+        scene.tick = -2;
+        tick.invoke(null, (Object) null);
+        assertEquals(0, live.invoke(null), "aloft");
+        item.touchdown = true;
+        scene.funnel = false;
+        scene.tick++;
+        tick.invoke(null, (Object) null);
+        assertEquals(0, live.invoke(null), "funnel disabled");
+        scene.funnel = true;
         int id = 100;
         boolean withinBudget = true;
         for (var detail : List.of(ParticleStatus.MINIMAL, ParticleStatus.DECREASED, ParticleStatus.ALL)) {
@@ -112,10 +122,16 @@ class ParticleCallerTests {
                 System.out.printf("EF0 near eye %s after 20 ticks: %d accepted, target %d%n", detail, count, target);
             }
         }
+        int airborne = (int) live.invoke(null);
+        int[] provider = ctx.counter;
         scene.vortices.clear();
         tick.invoke(null, (Object) null);
         System.out.printf("Tornado counters immediately after feed empties: %d%n", live.invoke(null));
         EffectProbe.check(withinBudget, "near-eye debris exceeds the requested EF0 target");
-        EffectProbe.check((int) live.invoke(null) == 0, "debris counters survived an empty vortex feed");
+        assertEquals(airborne, live.invoke(null), "airborne debris still counts after feed loss");
+        provider[0] -= airborne; // Every simulated provider removes its particle.
+        scene.tick++;
+        tick.invoke(null, (Object) null);
+        assertEquals(0, live.invoke(null), "all debris retired");
     }
 }
