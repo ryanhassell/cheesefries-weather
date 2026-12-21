@@ -43,6 +43,6 @@ abstract class SummitDeckMixin {
     @ModifyExpressionValue(method = {"mapDeck", "deckCells"}, at = @At(value = "INVOKE", target =
             "Lorg/realisticworldgen/client/clouds/map/TileMapView;wordsCopy()[I"), require = 3, allow = 3)
     private int[] cheesefries$clearance(int[] words, @Local(argsOnly = true) SkyTileGrid.TileKey key) {
-        return cheesefries$summit.adjust(key, words);
+        return cheesefries$summit.adjust(key, words, map);
     }
 }

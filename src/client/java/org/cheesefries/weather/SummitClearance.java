@@ -10,6 +10,7 @@ import org.realisticworldgen.client.clouds.map.MapLevels;
 import org.realisticworldgen.planet.atmosphere.CloudGeometry;
 
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.LinkedHashMap;
 
 /** Worker-local clearance for the two persistent deck meshers. Never write terrain into the moving map. */
@@ -17,14 +18,18 @@ public final class SummitClearance {
     // Half the source spacing protects the corners of a 16-block peak even
     // when the mesh centre sits another six blocks beyond the summit.
     private static final int STEP = (int) SceneSnapshot.NEAR_SPACING / 2;
-    private static final int N = SkyTileGrid.TILE / STEP + 1;
+    // Include one cell of the coarsest map beyond every tile edge.
+    private static final int PAD = (int) Math.ceil(CloudMap.cellSize(CloudMap.LEVELS - 1) / STEP);
+    private static final int SPAN = SkyTileGrid.TILE + 2 * PAD * STEP;
+    private static final int N = SPAN / STEP + 1;
     private static final int CELLS = CloudMap.tileCells(0);
     private static final double CELL = CloudMap.cellSize(0);
-    private static final int MAX_JOIN_DEPTH = 96 / 4; // Map heights use four-block units.
+    private static final int MAX_JOIN_DEPTH = 128 / 4; // Map heights use four-block units.
     private static final double DATUM = CloudGeometry.SEA_Y + CloudGeometry.CLEARANCE;
     private final double[] grid = new double[N * N];
     private final LinkedHashMap<TileKey, Long> applied = new LinkedHashMap<>();
     private final int[] original = new int[CELLS * CELLS];
+    private final BitSet edgeJoins = new BitSet(CELLS * CELLS);
     private TileKey active;
 
     /** The terrain capture belongs to one job. Retain only the small reusable height grid. */
@@ -34,8 +39,8 @@ public final class SummitClearance {
         GroundSnapshot ground = scene.ground();
         if (ground.knownChunks() == 0) return;
         var drift = scene.view().drift(key.group());
-        double x = key.tx() * (double) SkyTileGrid.TILE + drift.x();
-        double z = key.tz() * (double) SkyTileGrid.TILE + drift.z();
+        double x = key.tx() * (double) SkyTileGrid.TILE + drift.x() - PAD * STEP;
+        double z = key.tz() * (double) SkyTileGrid.TILE + drift.z() - PAD * STEP;
         // The finished mesh follows the wind before the next rebuild is allowed.
         // Test its path, rather than permanently carrying a peak in cloud space.
         double vx = scene.wind(key.group(), 0) * CloudWorker.DIRTY_FLOOR_TICKS;
@@ -47,8 +52,8 @@ public final class SummitClearance {
         int r = CloudRelief.OUTER;
         int x0 = Math.max(ground.minChunkX(), (int) Math.ceil((west - r - 8) / 16));
         int z0 = Math.max(ground.minChunkZ(), (int) Math.ceil((north - r - 8) / 16));
-        int x1 = Math.min(ground.minChunkX() + ground.side() - 1, (int) Math.floor((east + SkyTileGrid.TILE + r - 8) / 16));
-        int z1 = Math.min(ground.minChunkZ() + ground.side() - 1, (int) Math.floor((south + SkyTileGrid.TILE + r - 8) / 16));
+        int x1 = Math.min(ground.minChunkX() + ground.side() - 1, (int) Math.floor((east + SPAN + r - 8) / 16));
+        int z1 = Math.min(ground.minChunkZ() + ground.side() - 1, (int) Math.floor((south + SPAN + r - 8) / 16));
         if (x0 > x1 || z0 > z1) return;
         Arrays.fill(grid, DATUM);
         for (int cz = z0; cz <= z1; cz++) for (int cx = x0; cx <= x1; cx++) {
@@ -84,14 +89,19 @@ public final class SummitClearance {
 
     /** Called on the detached words only. A coarse voxel must clear the highest fine cell it covers. */
     public int[] adjust(TileKey key, int[] words) {
+        return adjust(key, words, null);
+    }
+
+    public int[] adjust(TileKey key, int[] words, CloudMap map) {
         if (!key.equals(active)) {
             applied.remove(key);
             return words;
         }
         int level = 0;
         while (level < CloudMap.LEVELS - 1 && (CELLS * CELLS >> (2 * level)) > words.length) level++;
+        edgeJoins.clear();
         System.arraycopy(words, 0, original, 0, words.length);
-        long signature = scan(key, level, words, null);
+        long signature = scan(key, level, words, map);
         if (signature != 0) join(words, CELLS >> level, level);
         if (signature == 0) applied.remove(key);
         else applied.put(key, signature);
@@ -100,24 +110,53 @@ public final class SummitClearance {
         return words;
     }
 
+    private int liftedBase(int group, int level, int i, int j) {
+        int step = 1 << level;
+        double floor = DATUM;
+        for (int z = j * step; z < (j + 1) * step; z++)
+            for (int x = i * step; x < (i + 1) * step; x++) floor = Math.max(floor, height(x, z));
+        if (floor <= DATUM) return 0;
+        // Room for underside detail and rounding. Keep stale groups on distinct faces.
+        return MapLevels.quantise(CloudMap.toUnits(floor - 20 + group * 8), level);
+    }
+
+    // Sample the adjacent tile at our own resolution. No dependency on which mesh
+    // the worker builds first, and no edits to the other tile or retained map.
+    private int edgeTop(CloudMap map, TileKey key, int level, int i, int j, int w, int base) {
+        int raised = liftedBase(key.group(), level, i, j);
+        if (raised <= base) return 0;
+        int side = CELLS >> level;
+        int other = map.wordAt(key.group(), level, key.tx() * side + i, key.tz() * side + j);
+        // An already terrain-aligned neighbour can still expose a slit after
+        // voxel relief, even when the map heights overlap by one layer.
+        if (!MapLevels.isOn(other) || raised < MapLevels.base(other)) return 0;
+        return joinedTop(other, w, raised, base, Math.max(4, MapLevels.layerUnits(level)));
+    }
+
     private long scan(TileKey key, int level, int[] words, CloudMap map) {
-        int side = CELLS >> level, step = 1 << level;
+        int side = CELLS >> level;
         long hash = 0;
         for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
             int p = j * side + i;
             int w = words == null ? map.wordAt(key.group(), level, key.tx() * side + i, key.tz() * side + j) : words[p];
             if (!MapLevels.isOn(w)) continue;
-            double floor = DATUM;
-            for (int z = j * step; z < (j + 1) * step; z++)
-                for (int x = i * step; x < (i + 1) * step; x++) floor = Math.max(floor, height(x, z));
-            if (floor <= DATUM) continue;
-            // Leave room for 16 blocks of underside detail and four of rounding.
-            // Avoid putting three stale decks on the same face above a peak.
-            int base = MapLevels.quantise(CloudMap.toUnits(floor - 20 + key.group() * 8), level);
-            if (base <= MapLevels.base(w)) continue;
-            int top = Math.max(MapLevels.top(w), base + Math.max(2, MapLevels.layerUnits(level)));
-            if (words != null) words[p] = MapLevels.withHeights(w, base, top);
-            hash = hash * 1000003 + 256L * p + base;
+            int base = Math.max(MapLevels.base(w), liftedBase(key.group(), level, i, j));
+            int top = MapLevels.top(w);
+            if (base > MapLevels.base(w)) top = Math.max(top, base + Math.max(2, MapLevels.layerUnits(level)));
+            if (map != null) {
+                if (i == 0) top = Math.max(top, edgeTop(map, key, level, -1, j, w, base));
+                if (i == side - 1) top = Math.max(top, edgeTop(map, key, level, side, j, w, base));
+                if (j == 0) top = Math.max(top, edgeTop(map, key, level, i, -1, w, base));
+                if (j == side - 1) top = Math.max(top, edgeTop(map, key, level, i, side, w, base));
+            }
+            if (base == MapLevels.base(w) && top == MapLevels.top(w)) continue;
+            if (words != null) {
+                words[p] = MapLevels.withHeights(w, base, top);
+                // A seam-only change also moves B's pillow underside. Join the
+                // inward face once, without propagating later repairs.
+                if (base == MapLevels.base(w)) edgeJoins.set(p);
+            }
+            hash = hash * 1000003 + 65536L * p + 256L * base + top;
         }
         return (hash << 2) | level;
     }
@@ -129,7 +168,7 @@ public final class SummitClearance {
         int overlap = Math.max(4, MapLevels.layerUnits(level));
         for (int p = 0; p < words.length; p++) {
             int base = MapLevels.base(words[p]);
-            if (base <= MapLevels.base(original[p])) continue;
+            if (base <= MapLevels.base(original[p]) && !edgeJoins.get(p)) continue;
             int x = p % side;
             if (x > 0) extend(words, p, p - 1, base, overlap);
             if (x + 1 < side) extend(words, p, p + 1, base, overlap);
@@ -141,20 +180,24 @@ public final class SummitClearance {
     private void extend(int[] words, int p, int q, int base, int overlap) {
         int w = words[q], lower = MapLevels.base(w);
         if (!MapLevels.isOn(w) || lower >= base) return;
-        // Keep separate decks and existing overlaps of at least eight blocks.
-        int oldTop = MapLevels.top(original[q]);
-        if (oldTop <= MapLevels.base(original[p]) || MapLevels.top(original[p]) <= MapLevels.base(original[q])
-                || oldTop >= base + 2) return;
-        // B also cuts into the tops of deeper slabs. Allow an extra step of
-        // relief, capped at 96 blocks total. Avoid walls over isolated cliffs.
-        int rise = base - lower;
-        if (rise >= MAX_JOIN_DEPTH) return;
-        int top = Math.min(base + Math.max(overlap, rise), lower + MAX_JOIN_DEPTH);
+        if (base - lower <= overlap && MapLevels.top(original[q]) >= base + 2) return;
+        int top = joinedTop(original[p], original[q], base, lower, overlap);
         if (top > MapLevels.top(w)) words[q] = MapLevels.withHeights(w, lower, top);
     }
 
+    private static int joinedTop(int upperWord, int lowerWord, int base, int lower, int overlap) {
+        int oldTop = MapLevels.top(lowerWord);
+        if (oldTop <= MapLevels.base(upperWord) || MapLevels.top(upperWord) <= MapLevels.base(lowerWord)) return 0;
+        int rise = base - lower;
+        if (rise >= MAX_JOIN_DEPTH) return 0;
+        // At steep steps B cuts into both faces. Allow for the step as well
+        // as the pillow underside, bounded to avoid tall walls under cliffs.
+        int margin = rise <= overlap ? overlap : rise + overlap;
+        return Math.min(base + margin, lower + MAX_JOIN_DEPTH);
+    }
+
     private double height(int i, int j) {
-        double x = (i + .5) * CELL / STEP, z = (j + .5) * CELL / STEP;
+        double x = PAD + (i + .5) * CELL / STEP, z = PAD + (j + .5) * CELL / STEP;
         int a = (int) x, b = (int) z, p = b * N + a;
         double fx = x - a, fz = z - b;
         return (1 - fz) * (grid[p] + fx * (grid[p + 1] - grid[p]))
