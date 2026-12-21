@@ -13,15 +13,16 @@ public final class CloudRelief {
     // Keep its full height through 48, then taper to zero by 96. Read only the
     // loaded snapshot, never the level.
     private static final int INNER = (int) (SceneSnapshot.NEAR_SPACING * .75);
-    private static final int OUTER = 2 * INNER;
+    static final int OUTER = 2 * INNER;
 
     public static void support(GroundSnapshot ground, double x, double z, LayerStack s) {
         if (ground == null || ground.knownChunks() == 0 || !Double.isFinite(x) || !Double.isFinite(z)) return;
         boolean low = s.lowCover > 0 && s.lowType != LayerStack.FOG && s.lowType != LayerStack.NONE;
         boolean mid = s.midCover > 0;
-        if (!low && !mid) return;
+        if (!low && !mid && !(s.highCover > 0)) return;
         double floor = Math.min(low ? s.lowBaseY : Double.POSITIVE_INFINITY,
                 mid ? s.midBaseY : Double.POSITIVE_INFINITY);
+        if (!low && !mid) floor = s.highBaseY;
         if (!(floor < CloudGeometry.TOP_Y + CloudGeometry.CLEARANCE)) return;
         int x0 = Math.max(ground.minChunkX(), (int) Math.ceil((x - OUTER - 8) / 16));
         int x1 = Math.min(ground.minChunkX() + ground.side() - 1, (int) Math.floor((x + OUTER - 8) / 16));
@@ -37,9 +38,7 @@ public final class CloudRelief {
                 double d2 = dx * dx + dz * dz;
                 if (d2 >= OUTER * OUTER) continue;
                 double y = ground.groundY(16 * i + 8, 16 * j + 8);
-                if (!(y + CloudGeometry.CLEARANCE > raised) || y > CloudGeometry.TOP_Y) continue;
-                double t = d2 <= INNER * INNER ? 1 : (OUTER - Math.sqrt(d2)) / INNER;
-                raised = Math.max(raised, datum + (y + CloudGeometry.CLEARANCE - datum) * t * t * (3 - 2 * t));
+                raised = lift(raised, datum, y, d2);
             }
         }
         if (raised <= floor) return;
@@ -60,7 +59,7 @@ public final class CloudRelief {
             s.midTopY = Math.max(s.midTopY, base + depth);
         }
         if (above) {
-            float top = mid ? s.midTopY : s.lowTopY;
+            float top = mid ? s.midTopY : base;
             if (low) top = Math.max(top, s.lowTopY);
             if (top > s.highBaseY) {
                 float depth = Math.min(20, s.highTopY - s.highBaseY);
@@ -68,5 +67,12 @@ public final class CloudRelief {
                 s.highTopY = Math.max(s.highTopY, top + depth);
             }
         }
+    }
+
+    static double lift(double raised, double datum, double y, double d2) {
+        // The highest free Y can be one above the highest buildable block.
+        if (!(y + CloudGeometry.CLEARANCE > raised) || y > CloudGeometry.TOP_Y + 1 || d2 >= OUTER * OUTER) return raised;
+        double t = d2 <= INNER * INNER ? 1 : (OUTER - Math.sqrt(d2)) / INNER;
+        return Math.max(raised, datum + (y + CloudGeometry.CLEARANCE - datum) * t * t * (3 - 2 * t));
     }
 }
