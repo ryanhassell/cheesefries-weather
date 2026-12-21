@@ -72,6 +72,33 @@ class SummitTravelTests {
         assertEquals(MapLevels.base(FLAT), under(helper, cache, 220, 768.01, 8, 320, false, 39, 2));
     }
 
+    @Test void distantMapJobsPreserveTheLastReachableCornersAndTheirExpiry() {
+        int radius = GroundSnapshot.MAX_RADIUS_CHUNKS;
+        int shift = CloudRelief.OUTER / 16;
+        for (int dx : new int[]{-shift, shift}) for (int dz : new int[]{-shift, shift}) {
+            var terrain = new SummitTerrain();
+            int cx = dx + Integer.signum(dx) * radius, cz = dz + Integer.signum(dz) * radius;
+            var cache = new GroundSnapshot.Cache(4225);
+            var start = cache.capture((x, z) -> x == cx && z == cz ? 320 : 63, dx * 16, dz * 16, radius);
+            terrain.begin(sceneAt(start, 100));
+            terrain.observe(cx, cz, start.groundY(cx * 16 + 8, cz * 16 + 8));
+            var moved = cache.capture((x, z) -> 63, 0, 0, radius);
+            for (long tick : new long[]{160, 260, 500}) {
+                terrain.begin(sceneAt(moved, tick));
+                terrain.includeDepartures(300, 300, 370, 370);
+                assertEquals(0, terrain.missingCount());
+                terrain.includeDepartures(cx, cz, cx, cz);
+                assertEquals(tick < 500 ? 1 : 0, terrain.missingCount());
+                if (tick < 500) assertEquals(tick - 160, terrain.fadeAge(0));
+            }
+        }
+    }
+
+    private static SceneSnapshot sceneAt(GroundSnapshot ground, long tick) {
+        var view = new SceneSnapshot.View(0, 260, 0, tick, 6000, 1024, 1024, null, null, null);
+        return SceneSnapshot.capture(new Sky(1, tick), view, List.of(), ground, List.of());
+    }
+
     @Test void shrinkingThenExpandingTheViewLeavesFlatTerrainUnchanged() {
         var helper = new SummitClearance();
         var cache = new GroundSnapshot.Cache(4225);

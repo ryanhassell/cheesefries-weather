@@ -30,6 +30,8 @@ public final class SummitClearance {
     private static final int MAX_MIXED_DEPTH = 192 / 4;
     private static final double COARSE_RANGE = PuffyVoxeliser.LOD_DIST[0] * LodPolicy.HYSTERESIS;
     private static final double DATUM = CloudGeometry.SEA_Y + CloudGeometry.CLEARANCE;
+    // The low three bits identify the mesher and level even on an unchanged deck.
+    private static final int MODIFIED = 8;
     private final SummitTerrain terrain = new SummitTerrain();
     private final double[] measured = new double[N * N];
     private final double[] grid = new double[N * N];
@@ -37,6 +39,7 @@ public final class SummitClearance {
     private final int[] original = new int[CELLS * CELLS];
     private final BitSet edgeJoins = new BitSet(CELLS * CELLS);
     private TileKey active;
+    private int minI, minJ, maxI, maxJ;
     private double cameraX, cameraZ;
 
     /** Never retain the scene or read terrain outside the current capture. */
@@ -70,6 +73,8 @@ public final class SummitClearance {
         z1 = Math.min(ground.minChunkZ() + ground.side() - 1, z1);
         if ((x0 > x1 || z0 > z1) && terrain.missingCount() == 0) return;
         Arrays.fill(grid, DATUM);
+        minI = minJ = N;
+        maxI = maxJ = -1;
         for (int cz = z0; cz <= z1; cz++) for (int cx = x0; cx <= x1; cx++) {
             double wx = cx * 16.0 + 8, wz = cz * 16.0 + 8;
             double y = missingWindow ? Double.NaN : ground.groundY(wx, wz);
@@ -107,6 +112,12 @@ public final class SummitClearance {
                 double floor = CloudRelief.lift(grid[n], DATUM, y, rx * rx + rz * rz);
                 if (fadeAge > 0) floor = SummitTerrain.fade(floor, measured[n], fadeAge);
                 if (floor <= grid[n]) continue;
+                if (grid[n] == DATUM) {
+                    minI = Math.min(minI, i);
+                    maxI = Math.max(maxI, i);
+                    minJ = Math.min(minJ, j);
+                    maxJ = Math.max(maxJ, j);
+                }
                 grid[n] = floor;
                 active = key;
             }
@@ -118,7 +129,7 @@ public final class SummitClearance {
     public boolean changed(SceneSnapshot scene, TileKey key, CloudMap map) {
         prepare(scene, key);
         long drawn = applied.getOrDefault(key, 0L);
-        if (active == null) return drawn != 0;
+        if (active == null) return (drawn & MODIFIED) != 0;
         int level = (int) (drawn & 3);
         return scan(key, level, null, map, (drawn & 4) != 0) != drawn;
     }
@@ -140,9 +151,8 @@ public final class SummitClearance {
         int level = 0;
         while (level < CloudMap.LEVELS - 1 && (CELLS * CELLS >> (2 * level)) > words.length) level++;
         edgeJoins.clear();
-        System.arraycopy(words, 0, original, 0, words.length);
         long signature = scan(key, level, words, map, puffy);
-        if (signature != 0) join(words, CELLS >> level, level);
+        if ((signature & MODIFIED) != 0) join(words, CELLS >> level, level);
         if (signature == 0) applied.remove(key);
         else applied.put(key, signature);
         // MAP jobs are sliced. Entries for tiles outside later slices cannot grow without bound.
@@ -206,8 +216,16 @@ public final class SummitClearance {
 
     private long scan(TileKey key, int level, int[] words, CloudMap map, boolean puffy) {
         int side = CELLS >> level;
+        // Bilinear interpolation reaches one node past each raised point. Include
+        // two more cells for the adjacent tile's coarse parent at a mixed seam.
+        int cell = (int) CloudMap.cellSize(level);
+        int x0 = Math.max(0, Math.floorDiv((minI - PAD - 1) * STEP, cell) - 2);
+        int z0 = Math.max(0, Math.floorDiv((minJ - PAD - 1) * STEP, cell) - 2);
+        int x1 = Math.min(side - 1, Math.floorDiv((maxI - PAD + 1) * STEP, cell) + 2);
+        int z1 = Math.min(side - 1, Math.floorDiv((maxJ - PAD + 1) * STEP, cell) + 2);
         long hash = 0;
-        for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
+        boolean modified = false;
+        for (int j = z0; j <= z1; j++) for (int i = x0; i <= x1; i++) {
             int p = j * side + i;
             int w = words == null ? map.wordAt(key.group(), level, key.tx() * side + i, key.tz() * side + j) : words[p];
             if (!MapLevels.isOn(w)) continue;
@@ -222,15 +240,17 @@ public final class SummitClearance {
             }
             if (base == MapLevels.base(w) && top == MapLevels.top(w)) continue;
             if (words != null) {
+                if (!modified) System.arraycopy(words, 0, original, 0, words.length);
                 words[p] = MapLevels.withHeights(w, base, top);
                 // A seam-only change also moves B's pillow underside. Join the
                 // inward face once, without propagating later repairs.
                 if (base == MapLevels.base(w)) edgeJoins.set(p);
             }
+            modified = true;
             hash = hash * 1000003 + 65536L * p + 256L * base + top;
         }
         // Recheck terrain with the same mesher and resolution on later MAP jobs.
-        return (hash << 3) | (puffy ? 4 : 0) | level;
+        return (hash << 4) | (modified ? MODIFIED : 0) | (puffy ? 4 : 0) | level;
     }
 
     // A raised underside can leave a slit above its lower neighbour. Test the

@@ -63,6 +63,12 @@ final class SummitTerrain {
     // A shifted capture omits a row entirely instead of reporting missing heights.
     // Apply the same fade, only for former samples that can reach this tile.
     void includeDepartures(int x0, int z0, int x1, int z1) {
+        if (departures == 0) return;
+        // begin() keeps departures only in this padded window. Distant MAP tiles
+        // can skip the list entirely. Expiry is still checked before any reuse.
+        int pad = (SIDE - side) / 2;
+        if (x1 < minX - pad || x0 >= minX + side + pad
+                || z1 < minZ - pad || z0 >= minZ + side + pad) return;
         for (int i = departures - 1; i >= 0; i--) {
             short p = outside[i];
             if (expired(p)) {

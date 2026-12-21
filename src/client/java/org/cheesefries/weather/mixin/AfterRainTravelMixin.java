@@ -9,7 +9,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.cheesefries.weather.LeafSurface;
 import org.cheesefries.weather.SkyTravel;
 import org.objectweb.asm.Opcodes;
@@ -26,6 +28,7 @@ import org.spongepowered.asm.mixin.injection.Slice;
 @Mixin(targets = "org.realisticworldgen.client.AfterRain")
 abstract class AfterRainTravelMixin {
     @Shadow private double landing;
+    @Unique private int cheesefries$dripLimit;
     @Unique private final SkyTravel cheesefries$canopy = new SkyTravel();
     @Unique private long cheesefries$arrival = Long.MIN_VALUE;
 
@@ -64,14 +67,31 @@ abstract class AfterRainTravelMixin {
         return hollow && (state.localWeather || state.level.getPrecipitationAt(pos) == Biome.Precipitation.RAIN);
     }
 
+    // Each loaded column sets its own limit before the overhead loop visits
+    // py + 1 through py + 11. If every candidate is buried, stop before the
+    // first block read. Otherwise keep the ordinary leaf-inclusive upper bound.
+    @ModifyExpressionValue(method = "survey", require = 1, allow = 1, at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/fabric/Heights;top(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I"))
+    private int cheesefries$surveyTop(int blockingTop, @Local(name = "py") int py, @Local(name = "top") int top) {
+        cheesefries$dripLimit = top > py + 11 ? py : blockingTop + 1;
+        return blockingTop;
+    }
+
+    @Redirect(method = "survey", require = 1, allow = 1, at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/fabric/Heights;free(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I"))
+    private int cheesefries$canopyLimit(LevelReader level, Heightmap.Types type, int x, int z) {
+        return cheesefries$dripLimit;
+    }
+
     // The second air check is directly below a candidate. A buried ceiling or an
     // interior floor cannot catch rain. The no-leaves height keeps layered canopies.
     @ModifyExpressionValue(method = "survey", at = @At(value = "INVOKE", ordinal = 1,
             target = "Lnet/minecraft/world/level/block/state/BlockState;isAir()Z"))
-    private boolean cheesefries$exposedDrip(boolean air, Air.State state, @Local BlockPos.MutableBlockPos pos) {
+    private boolean cheesefries$exposedDrip(boolean air, Air.State state, @Local BlockPos.MutableBlockPos pos,
+            @Local(name = "top") int top) {
         if (!air) return false;
         int x = pos.getX(), y = pos.getY() + 1, z = pos.getZ();
-        if (y < state.top(x, z)) return false;
+        if (y < top) return false;
         return state.localWeather || state.level.getPrecipitationAt(state.scratch.set(x, y + 1, z))
                 == Biome.Precipitation.RAIN;
     }

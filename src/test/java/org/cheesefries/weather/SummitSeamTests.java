@@ -27,6 +27,37 @@ class SummitSeamTests {
         return true;
     };
 
+    @Test void expiringTheLastChunkOnlyDirtiesADeckThatActuallyMoved() {
+        var key = new SkyTileGrid.TileKey(0, 0, 0);
+        var map = new CloudMap(1, 0, 0);
+        map.recentre(0, 360, 360);
+        MapRules.pass(map, 0, 0, 0, 0, 100, OVERCAST);
+        int missing = GroundSnapshot.ChunkHeights.MISSING;
+        for (int peak : new int[]{66, 320}) {
+            var cache = new GroundSnapshot.Cache(169);
+            var ground = cache.capture((x, z) -> x == 22 && z == 22 ? peak : missing, 360, 360, 6);
+            var unloaded = cache.capture((x, z) -> missing, 360, 360, 6);
+            var loaded = partialScene(ground, 100);
+            var held = partialScene(unloaded, 160);
+            var expired = partialScene(unloaded, 500);
+            for (boolean puffy : new boolean[]{false, true}) for (int level = 0; level <= 1; level++) {
+                var helper = new SummitClearance();
+                int[] before = map.copyTile(0, level, 0, 0).wordsCopy();
+                helper.prepare(loaded, key);
+                int[] after = helper.adjust(key, before.clone(), map, puffy);
+                boolean raised = peak == 320;
+                assertEquals(raised, !java.util.Arrays.equals(before, after));
+                assertFalse(helper.changed(held, key, map));
+                assertEquals(raised, helper.changed(expired, key, map), "puffy=" + puffy + ", level=" + level);
+            }
+        }
+    }
+
+    private static SceneSnapshot partialScene(GroundSnapshot ground, long tick) {
+        var view = new SceneSnapshot.View(360, 175, 360, tick, 6000, 512, 512, null, null, null);
+        return SceneSnapshot.capture(SKY, view, List.of(), ground, List.of());
+    }
+
     @Test void lateTerrainAcrossEitherAxisJoinsEvenWhenLowerTileBuildsFirst() {
         var map = new CloudMap(1, 0, 0);
         for (boolean alongX : new boolean[]{true, false}) {

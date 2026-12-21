@@ -3,7 +3,9 @@ package org.realisticworldgen.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome.Precipitation;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.cheesefries.weather.LeafSurface;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
@@ -80,12 +82,32 @@ class AfterRainEdgeTests {
         };
     }
 
+    @Test void overheadSearchStopsOnlyWhenAllElevenCandidatesAreBuried() throws Exception {
+        var h = handlers();
+        var survey = h.getClass().getDeclaredMethod("cheesefries$surveyTop", int.class, int.class, int.class);
+        var limit = h.getClass().getDeclaredMethod("cheesefries$canopyLimit", LevelReader.class,
+                Heightmap.Types.class, int.class, int.class);
+        survey.setAccessible(true);
+        limit.setAccessible(true);
+        for (int py : new int[]{-32, 64, 310}) {
+            for (int top : new int[]{py + 12, py + 11, py - 1, py + 20}) {
+                // Leaves above the ground must still count towards the inclusive ceiling.
+                int blocking = Math.max(top, py + 7);
+                assertEquals(blocking, survey.invoke(h, blocking, py, top));
+                for (int up = 1; up <= 11; up++) {
+                    int free = (int) limit.invoke(h, null, null, -17, 16);
+                    assertEquals(top <= py + 11 && py + up <= blocking + 1, py + up <= free);
+                }
+            }
+        }
+    }
+
     @Test void globalRainCannotWetDesertOrSnowButPlanetShowersCan() throws Exception {
         var h = handlers();
         var pool = h.getClass().getDeclaredMethod("cheesefries$runoff", boolean.class, Air.State.class,
                 BlockPos.MutableBlockPos.class);
         var drip = h.getClass().getDeclaredMethod("cheesefries$exposedDrip", boolean.class, Air.State.class,
-                BlockPos.MutableBlockPos.class);
+                BlockPos.MutableBlockPos.class, int.class);
         pool.setAccessible(true);
         drip.setAccessible(true);
         var state = new Air.State();
@@ -96,12 +118,13 @@ class AfterRainEdgeTests {
                 state.rain = rain; // Active rain and subsequent drainage use the same sites.
                 for (int x = -17; x <= -14; x++) {
                     boolean wet = local || x >= -15;
+                    int ground = top(state, x, -1);
                     assertEquals(wet, pool.invoke(h, true, state, pos.set(x, -9, -1)));
                     assertEquals(false, pool.invoke(h, false, state, pos));
                     // The block above the cursor is a roof at -10 or a canopy above ground at -11.
-                    assertEquals(wet, drip.invoke(h, true, state, pos.set(x, -11, -1)));
-                    assertEquals(false, drip.invoke(h, false, state, pos));
-                    assertEquals(false, drip.invoke(h, true, state, pos.set(x, -13, -1)), "buried ceiling");
+                    assertEquals(wet, drip.invoke(h, true, state, pos.set(x, -11, -1), ground));
+                    assertEquals(false, drip.invoke(h, false, state, pos, ground));
+                    assertEquals(false, drip.invoke(h, true, state, pos.set(x, -13, -1), ground), "buried ceiling");
                 }
             }
         }
