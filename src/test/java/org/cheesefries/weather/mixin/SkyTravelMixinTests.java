@@ -37,7 +37,8 @@ class SkyTravelMixinTests {
         assertEquals(4, weights);   // rain, thunder, tint, under-deck weight
     }
 
-    @Test void onlyConfirmedClearArrivalsDiscardThePreviousUnderside() throws Exception {
+    private static double displayedHaze(AtmosphereSkyMapping.Input input, boolean jumped, double previous,
+                                        double next, double base, double cover) throws Exception {
         var mixin = new SkyTravelMixin() {};
         var jump = SkyTravelMixin.class.getDeclaredField("cheesefries$jump");
         var old = SkyTravelMixin.class.getDeclaredField("cheesefries$previousWeight");
@@ -47,6 +48,14 @@ class SkyTravelMixinTests {
                 org.spongepowered.asm.mixin.injection.callback.CallbackInfo.class);
         for (var f : new java.lang.reflect.Field[]{jump, old, weight}) f.setAccessible(true);
         update.setAccessible(true);
+        jump.setBoolean(mixin, jumped);
+        old.setDouble(mixin, previous);
+        weight.setDouble(mixin, next);
+        update.invoke(mixin, input, base, cover, 0, null);
+        return weight.getDouble(mixin);
+    }
+
+    @Test void onlyConfirmedClearArrivalsDiscardThePreviousUnderside() throws Exception {
         record Arrival(boolean jumped, boolean ready, double darkness, double lowCover, boolean clear) {}
         for (var arrival : List.of(
                 new Arrival(true, true, 0, 0, true),
@@ -58,14 +67,28 @@ class SkyTravelMixinTests {
                 new Arrival(true, true, .75, Double.NaN, false))) {
             var input = new AtmosphereSkyMapping.Input(arrival.ready, arrival.darkness, 0,
                     false, 2048, 0, 0, 0, 84, 256);
-            jump.setBoolean(mixin, arrival.jumped);
-            old.setDouble(mixin, 1);
-            weight.setDouble(mixin, .98);
             // No mesh yet. A missing underside alone is insufficient to clear a storm.
-            update.invoke(mixin, input, Double.NaN, arrival.lowCover, 0, null);
-            double displayed = weight.getDouble(mixin);
+            double displayed = displayedHaze(input, arrival.jumped, 1, .98, Double.NaN, arrival.lowCover);
             if (arrival.clear) assertEquals(0, displayed);
             else assertTrue(displayed >= .98 && displayed <= 1);
+        }
+    }
+
+    @Test void aTraceAtTheDestinationCannotCarryThePreviousStormAcrossAJump() throws Exception {
+        for (int range : new int[]{32, 256, 512}) {
+            var input = new AtmosphereSkyMapping.Input(true, .75, 0, false, 2048, 0, 0, 0, 84, range);
+            assertEquals(.02, displayedHaze(input, true, 0, .02, 104, 1), 1e-10);
+            for (double cover : new double[]{.499, .501, .7, 1}) {
+                for (double gap : new double[]{-1, 0, 20, 259.9, 260, Double.NaN}) {
+                    double known = AtmosphereSkyMapping.underDeckWeight(gap, cover, input.skyDarkness());
+                    double ceiling = Double.isFinite(gap) ? known
+                            : AtmosphereSkyMapping.underDeckWeight(0, cover, input.skyDarkness());
+                    double next = AtmosphereSkyMapping.slew(1, known, 1);
+                    double flight = displayedHaze(input, false, 1, next, 84 + gap, cover);
+                    assertTrue(flight >= .98 && flight <= 1);
+                    assertEquals(Math.min(flight, ceiling), displayedHaze(input, true, 1, next, 84 + gap, cover), 1e-10);
+                }
+            }
         }
     }
 

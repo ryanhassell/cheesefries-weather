@@ -25,7 +25,7 @@ public final class SkyTravel {
     }
 
     public boolean moved(AtmosphereNow now, double x, double y, double z) {
-        return moved(now, x, y, z, null);
+        return moved(now, x, y, z, null, true);
     }
 
     /** Ease toward WG's missing-data sky instead of importing a distant packet's edge storm. */
@@ -35,7 +35,17 @@ public final class SkyTravel {
     }
 
     public boolean needsSurvey(AtmosphereNow now, Air.State state) {
-        boolean arrival = moved(now, state.x, state.y, state.z, state.level);
+        return survey(now, state, true);
+    }
+
+    // Vanilla levels have no atmosphere windows or wrapped coordinates. Their
+    // shelter, depth and bed readings depend only on the destination chunk.
+    public boolean needsShelterSurvey(AtmosphereNow now, Air.State state) {
+        return survey(now, state, state.localWeather);
+    }
+
+    private boolean survey(AtmosphereNow now, Air.State state, boolean requireFrame) {
+        boolean arrival = moved(now, state.x, state.y, state.z, state.level, requireFrame);
         waterArrival = arrival && submerged && state.underwater;
         submerged = state.underwater;
         return arrival;
@@ -50,12 +60,12 @@ public final class SkyTravel {
         }
     }
 
-    private boolean moved(AtmosphereNow now, double x, double y, double z, ClientLevel level) {
+    private boolean moved(AtmosphereNow now, double x, double y, double z, ClientLevel level, boolean requireFrame) {
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
         double dx = x - this.x, dy = y - this.y, dz = z - this.z;
         // Match the 26.3 position packet's long move boundary. A wrapped seam is local travel.
         boolean jump = dx * dx + dy * dy + dz * dz > 64 * 64;
-        if (jump) {
+        if (jump && requireFrame) {
             if (!(now.staleFactor() > 0) || !covered(now, x, z)) return false;
             var frame = now.alpha() > 0 ? now.frameB() : now.frameA();
             if (frame.topology() == Topology.WRAPPED) {
@@ -63,9 +73,9 @@ public final class SkyTravel {
                 dz = Math.IEEEremainder(dz, frame.globalCellsZ() * frame.cellWidth());
                 jump = dx * dx + dy * dy + dz * dz > 64 * 64;
             }
-            if (jump && level != null && !level.getChunkSource().hasChunk(
-                    SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) return false;
         }
+        if (jump && level != null && !level.getChunkSource().hasChunk(
+                SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) return false;
         this.x = x;
         this.y = y;
         this.z = z;

@@ -58,12 +58,13 @@ abstract class SkyTravelMixin {
     @Inject(method = CHEESEFRIES_STEP, at = @At("RETURN"))
     private void cheesefries$haze(AtmosphereSkyMapping.Input input, double base, double cloud, int color,
                                   CallbackInfo ci) {
-        if (cheesefries$jump && CloudHaze.outsideDeckHaze(input, base, cloud)) {
-            underWeight = 0;
-        } else if (underWeight != cheesefries$previousWeight) {
+        if (underWeight != cheesefries$previousWeight) {
             underWeight = CloudHaze.limit(cheesefries$previousWeight, underWeight,
                     input.skyDarkness(), FogDensityOption.density());
         }
+        // A trace of cover across a teleport must not retain the old storm.
+        // Keep the normal fade-in when arriving under a denser deck.
+        if (cheesefries$jump) underWeight = Math.min(underWeight, CloudHaze.arrivalCeiling(input, base, cloud));
     }
 
     // Keep the paired calculation of each target. Only distances have spans above one.

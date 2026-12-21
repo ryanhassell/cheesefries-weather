@@ -1,9 +1,5 @@
 package org.realisticworldgen.client;
 
-import net.minecraft.client.color.block.BlockTintSource;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.state.BlockState;
 import org.cheesefries.weather.WeatherClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
@@ -26,7 +22,7 @@ class RiverIntegrationTests {
         return new Column(0, 52, 63, Short.MAX_VALUE, (short) 0, (short) 40000, (byte) rapid);
     }
 
-    @Test void rapidResendsRemeshOnlyWhenTheInstalledBandChanges() {
+    @Test void rapidResendsNeverAlterTheWaterMesh() {
         var previous = WeatherVisuals.current();
         try {
             WeatherVisuals.install(new WeatherVisuals() {});
@@ -48,7 +44,7 @@ class RiverIntegrationTests {
         }
     }
 
-    @Test void rapidsPreserveUntintedCellsEvenInTheStrongestReach() {
+    @Test void evenTheStrongestReachKeepsEveryCellUntinted() {
         int[] bands = new int[4];
         for (int x = -32; x < 32; x++) for (int z = -32; z < 32; z++) {
             int band = client.foamBand(255, x, z);
@@ -58,15 +54,8 @@ class RiverIntegrationTests {
             assertEquals(band, client.foamBand(191, x, z));
             assertEquals(0, client.foamBand(63, x, z));
         }
-        System.out.println("Peak rapid bands, 64 x 64 " + Arrays.toString(bands));
-        assertTrue(bands[0] > 1024 && bands[0] < 3072);
-        assertTrue(bands[3] > 0 && bands[3] < 1024);
-        for (int b = 0; b < bands.length; b++) {
-            int tint = client.tint(0xad204881, b);
-            System.out.printf("Tint band %d = %08x%n", b, tint);
-            assertEquals(0xad, tint >>> 24);
-            assertTrue(((tint >>> 16) & 255) <= 48);
-        }
+        assertArrayEquals(new int[]{4096,0,0,0},bands);
+        for (int band=0; band<4; band++) assertEquals(0xad204881,client.tint(0xad204881,band));
     }
 
     @Test void actualColumnClassHonoursCoverageAndLipRegardlessOfFlowSpeed() {
@@ -80,59 +69,29 @@ class RiverIntegrationTests {
         }
     }
 
-    @Test @Tag("wg-followup") void onlyPositiveBandsReadAboveAndSubmergedCellsStayUntinted() throws Exception {
-        // This package-private fast path was absent in the original preview. Keep that jar compilable.
-        var surface = RiverWaterLook.class.getDeclaredMethod("surfaceBand", int.class, BooleanSupplier.class);
-        int[] reads = {0};
-        for (int x = -32; x < 32; x++) for (int packed = 0; packed < 256; packed++) {
-            int request = client.foamBand(packed, x, -7);
-            int before = reads[0];
-            for (boolean covered : new boolean[]{false, true}) {
-                BooleanSupplier above = () -> { reads[0]++; return covered; };
-                assertEquals(covered ? 0 : request, surface.invoke(null, request, above));
-            }
-            assertEquals(request == 0 ? 0 : 2, reads[0] - before);
-        }
-    }
-
-    @Test @Tag("wg-followup") void surfaceTintUsesTheCurrentBlendedBiomeColorOncePerSample() throws Exception {
-        var wrapper = Class.forName("org.realisticworldgen.client.RiverWaterRender$SurfaceTint")
-                .getDeclaredConstructor(BlockTintSource.class, int.class);
-        wrapper.setAccessible(true);
-        class Biomes implements BlockTintSource {
-            int reads, blended;
-            public int color(BlockState state) { return 0xff3f76e4; }
-            public int colorInWorld(BlockState state, BlockAndTintGetter world, BlockPos pos) {
-                reads++;
-                return blended;
-            }
-        }
-        var base = new Biomes();
-        var previous = WeatherVisuals.current();
+    @Test @Tag("wg-followup") void meshWorkersNeverAskForFoamOrWaterAbove() {
+        var previous=WeatherVisuals.current();
         try {
-            WeatherVisuals.install(client);
-            for (int band = 1; band <= 3; band++) {
-                var surface = (BlockTintSource) wrapper.newInstance(base, band);
-                assertEquals(base.color(null), surface.color(null));
-                for (int x = -16; x <= 16; x++) {
-                    // A synthetic 32-block gradient from dark peat to glacial blue across a chunk edge.
-                    int step = x + 16;
-                    base.blended = 0xad30271c + step * 0x020405;
-                    int prior = base.reads;
-                    var pos = new BlockPos(x, 63, -16);
-                    int color = surface.colorInWorld(null, null, pos);
-                    assertEquals(prior + 1, base.reads);
-                    assertEquals(client.tint(base.blended, band), color);
-                    assertEquals(0xad, color >>> 24);
-                    for (int shift = 0; shift < 24; shift += 8) {
-                        int lift = ((color >>> shift) & 255) - ((base.blended >>> shift) & 255);
-                        assertTrue(lift >= 0 && lift <= 22);
-                    }
-                }
-            }
+            WeatherVisuals.install(new WeatherVisuals() {
+                @Override public int foamBand(int packed, int x, int z) {return fail("surface requested");}
+            });
+            for(int i=0;i<256;i++) assertFalse(RiverWaterLook.needsRemesh(column(i),column(255-i),0,0));
+            assertThrows(NoSuchMethodException.class,()->RiverWaterLook.class.getDeclaredMethod(
+                    "surfaceBand",int.class,BooleanSupplier.class));
         } finally {
             WeatherVisuals.install(previous);
         }
+    }
+
+    @Test @Tag("wg-followup") void blendedBiomeColorsStayIntactAcrossTheBank() {
+        for (int x=-16;x<=16;x++) {
+            int blended=0xad30271c+(x+16)*0x020405;
+            for (int band=0;band<4;band++) assertEquals(blended,client.tint(blended,band));
+        }
+        assertTrue(Arrays.stream(RiverWaterRender.class.getDeclaredClasses())
+                .noneMatch(c->c.getSimpleName().equals("SurfaceTint")));
+        assertTrue(Arrays.stream(SurfRenderer.class.getDeclaredMethods())
+                .noneMatch(m->m.getName().equals("submit")));
     }
 
     private static SurfField flatReach(int originX) {

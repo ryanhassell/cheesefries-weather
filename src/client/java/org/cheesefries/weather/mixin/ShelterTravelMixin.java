@@ -31,7 +31,7 @@ abstract class ShelterTravelMixin implements SkyTravel.Arrival {
     private void cheesefries$checkShelter(CallbackInfo ci) {
         var state = (Air.State) (Object) this;
         // Reuse the normal survey, once. The prior sky access reading can be 19 ticks old.
-        cheesefries$arrival = cheesefries$travel.needsSurvey(AtmosphereView.player(), state);
+        cheesefries$arrival = cheesefries$travel.needsShelterSurvey(AtmosphereView.player(), state);
         if (cheesefries$arrival) gate = 0;
     }
 

@@ -44,30 +44,6 @@ public final class WeatherClient implements ClientModInitializer, WeatherVisuals
         wind(0, 0, 0);
     }
 
-    @Override public int foamBand(int packed, int x, int z) {
-        if ((packed & 0xc0) == 0 || (packed & 63) < 30) return 0;
-        // Vary the edges of a rapid, never brighten a whole reach because it is fast.
-        double breaking = (packed & 63) / 63.0;
-        int mix = x * 0x1f123bb5 ^ z * 0x5f356495;
-        mix ^= mix >>> 16;
-        mix *= 0x7feb352d;
-        double crest = (mix >>> 24) / 255.0;
-        // Leave troughs at the biome colour even at peak intensity.
-        return (int) Math.clamp((breaking - .30) * (8 * crest - 2.2), 0, 3);
-    }
-
-    @Override public int tint(int rgb, int band) {
-        int amount = Math.clamp(band, 0, 3) * 3;
-        if (amount == 0) return rgb;
-        int result = rgb & 0xff000000;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            int c = (rgb >>> shift) & 255;
-            int light = Math.max(c, shift == 16 ? 202 : shift == 8 ? 232 : 241);
-            result |= (c + ((light - c) * amount + 50) / 100) << shift;
-        }
-        return result;
-    }
-
     private static double unit(double x) { return Double.isFinite(x) ? Math.clamp(x, 0, 1) : 0; }
     private static double smooth(double x) { return x * x * (3 - 2 * x); }
 

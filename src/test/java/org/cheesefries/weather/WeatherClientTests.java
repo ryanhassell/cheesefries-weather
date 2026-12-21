@@ -21,22 +21,11 @@ class WeatherClientTests {
         assertEquals(0xaf2266cc, client.tint(0xaf2266cc, 0));
     }
 
-    @Test void highlightsAreLocalStableAndBounded() {
-        int clear = 0, dark = 0, light = 0;
-        for (int x = -32; x < 32; x++) {
-            int b = client.foamBand(255, x, -11);
-            assertEquals(b, client.foamBand(255, x, -11));
-            if (b == 0) clear++;
-            if (b == 1) dark++;
-            if (b == 3) light++;
-            assertTrue(b >= 0 && b <= 3);
-            int tint = client.tint(0xad204881, b);
-            assertEquals(0xad, tint >>> 24);
-            assertTrue((tint & 255) <= 139);
-            assertTrue(((tint >> 16) & 255) <= 53);
+    @Test void strongRapidsKeepTheirBiomeWaterColour() {
+        for (int x=-32; x<32; x++) for (int rapid=0; rapid<256; rapid++) {
+            assertEquals(0,client.foamBand(rapid,x,-11));
         }
-        assertTrue(clear > 0 && dark > 0 && light > 0);
-        assertEquals(0xffffffff, client.tint(0xffffffff, 3));
+        for (int band=0; band<=3; band++) assertEquals(0xad204881,client.tint(0xad204881,band));
     }
 
     private static FogData clear() {

@@ -156,6 +156,45 @@ public class SkyTravelTests {
         assertFalse(travel.waterArrival());
     }
 
+    @Test void vanillaShelterAndBedDoNotWaitForPlanetPackets() {
+        var seam = window(Topology.WRAPPED, 6, 4);
+        for (var now : List.of(AtmosphereNow.EMPTY, sample(seam, seam, .5))) {
+            var travel = new SkyTravel();
+            var state = new Air.State();
+            state.underwater = true;
+            state.x = 447;
+            assertFalse(travel.needsShelterSurvey(now, state));
+            state.x = 511;
+            assertFalse(travel.needsShelterSurvey(now, state));
+            // Old planet topology must not turn this vanilla teleport into a two-block swim.
+            state.x = -511;
+            assertTrue(travel.needsShelterSurvey(now, state));
+            assertTrue(travel.waterArrival());
+            assertFalse(travel.needsShelterSurvey(now, state));
+            assertFalse(travel.waterArrival());
+            state.underwater = false;
+            state.y -= 65;
+            assertTrue(travel.needsShelterSurvey(now, state));
+            assertFalse(travel.waterArrival());
+        }
+    }
+
+    @Test void planetShelterStillWaitsForPacketsAndHonorsTheWrap() {
+        var travel = new SkyTravel();
+        var state = new Air.State();
+        state.localWeather = state.underwater = true;
+        var seam = window(Topology.WRAPPED, 6, 4);
+        var now = sample(seam, seam, .5);
+        state.x = 511;
+        assertFalse(travel.needsShelterSurvey(now, state));
+        state.x = -511;
+        assertFalse(travel.needsShelterSurvey(now, state));
+        state.x = -350;
+        assertFalse(travel.needsShelterSurvey(AtmosphereNow.EMPTY, state));
+        assertTrue(travel.needsShelterSurvey(now, state));
+        assertTrue(travel.waterArrival());
+    }
+
     @Test void wrappedSeamDoesNotLookLikeAWorldWidthJump() {
         var travel = new SkyTravel();
         var seam = window(Topology.WRAPPED, 6, 4);
