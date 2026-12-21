@@ -1,12 +1,15 @@
 package org.cheesefries.weather;
 
+import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.client.clouds.CloudPalette;
+import org.realisticworldgen.client.clouds.CloudStyleRouter;
 import org.realisticworldgen.client.clouds.HazeModel;
 import org.realisticworldgen.client.clouds.gpu.CloudFrameValues;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
 
 /** Keep one missing window from relighting every cloud face in the same frame. */
 public final class CloudFlightLight {
+    private static final float FULL_THUNDER = (float) AtmosphereSkyMapping.thunderLevel(1, false);
     // A full change takes at most 16 ticks after the first missed tick.
     private static final float STEP = 1f / 16;
     private boolean tracked, covered, easing;
@@ -30,7 +33,31 @@ public final class CloudFlightLight {
     }
 
     public void daylight(CloudFrameValues frame) {
-        if (tracked) CloudLook.daylight(frame, shownWet);
+        daylight(frame, 0);
+    }
+
+    public void daylight(CloudFrameValues frame, float skyThunder) {
+        if (!tracked) return;
+        CloudLook.daylight(frame, shownWet);
+        // The sky can already be under a thunderhead while the rain shaft
+        // still misses the camera. Match its eased light during the handover.
+        // Spare night and dark rain palettes. A dark wet deck has about
+        // .40 red ambient. Keep 30% of the excess to retain sunlit relief.
+        if (frame.styleId != CloudStyleRouter.STYLE_A || !(skyThunder > 0) || !(frame.topR > .40f)) return;
+        float t = Math.min(1, skyThunder / FULL_THUNDER);
+        float gain = 1 - t * t * (3 - 2 * t) * .70f * (frame.topR - .40f) / frame.topR;
+        frame.topR *= gain;
+        frame.topG *= gain;
+        frame.topB *= gain;
+        frame.sideR *= gain;
+        frame.sideG *= gain;
+        frame.sideB *= gain;
+        frame.bottomR *= gain;
+        frame.bottomG *= gain;
+        frame.bottomB *= gain;
+        frame.lightR *= gain;
+        frame.lightG *= gain;
+        frame.lightB *= gain;
     }
 
     float update(float darkness, float wet, AtmosphereNow now, double eyeX, double eyeY, double eyeZ) {

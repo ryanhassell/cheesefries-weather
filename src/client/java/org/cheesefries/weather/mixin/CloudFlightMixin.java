@@ -50,7 +50,7 @@ abstract class CloudFlightMixin {
             cheesefries$light.clear();
             cheesefries$flight.clear();
         } else {
-            cheesefries$light.daylight(frame);
+            cheesefries$light.daylight(frame, AtmosphereSky.thunderLevel());
             double haze = AtmosphereSky.underDeckHaze();
             cheesefries$light.restoreHaze(frame, haze);
             if (haze > 0) cheesefries$flight.update(frame, AtmosphereView.player(), eye.getX(), eye.getEyeY(), eye.getZ());
