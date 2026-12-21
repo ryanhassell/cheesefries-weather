@@ -47,7 +47,7 @@ abstract class PrecipitationEdgeMixin {
             WeatherRenderState state, CallbackInfo ci) {
         if (state.intensity > 0 && cheesefries$liquidGrid) {
             var sample = AtmosphereView.player().camera();
-            cheesefries$edge.capture(state, level, sample.windX(), sample.windZ());
+            cheesefries$edge.capture(state, level, sample);
         } else {
             cheesefries$edge.discard(state);
         }

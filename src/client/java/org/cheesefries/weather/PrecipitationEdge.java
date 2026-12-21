@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.state.level.WeatherRenderState;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.realisticworldgen.client.RainColumnWind;
+import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.WeakHashMap;
 
 /** Camera-relative limits of the square precipitation grid. */
 public final class PrecipitationEdge {
+    private static final float MIN_HAZARD_ALPHA = .12f;
     private float widthX, widthZ;
 
     // WG consumes its own wind once at prepare. Match its extraction, even if a
@@ -35,8 +37,25 @@ public final class PrecipitationEdge {
         frames.remove(state);
     }
 
-    public synchronized void capture(WeatherRenderState state, Object level, double windX, double windZ) {
+    public void capture(WeatherRenderState state, Object level, AtmosphereNow.Player sample) {
+        // Ignore the same fading packet residue as WG's CameraRain.
+        float epsilon = Math.ulp(1f);
+        boolean hazard = sample.freezingRain() > epsilon || sample.hailMm() > epsilon
+                || sample.lightningPotential() > epsilon;
+        capture(state, level, sample.windX(), sample.windZ(), hazard);
+    }
+
+    public void capture(WeatherRenderState state, Object level, double windX, double windZ) {
+        capture(state, level, windX, windZ, false);
+    }
+
+    private synchronized void capture(WeatherRenderState state, Object level, double windX, double windZ, boolean hazard) {
         float gain = lightRainGain(state.intensity);
+        // WG can admit hazardous liquid below the ordinary shower range. At radius
+        // three, .12 * (1 - .5 / 9) still packs to 28, enough for alpha-233 streaks
+        // to survive particle.fsh. Scale before distance, lens and edge fades.
+        if (hazard && state.intensity > 0 && state.intensity * gain < MIN_HAZARD_ALPHA)
+            gain = MIN_HAZARD_ALPHA / Math.max(state.intensity, Float.MIN_NORMAL);
         boolean calm = windX == 0 && windZ == 0;
         if (calm && gain == 1) {
             frames.remove(state);
