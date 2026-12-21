@@ -1,8 +1,10 @@
 package org.cheesefries.weather.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import org.cheesefries.weather.CloudFlightHaze;
+import org.cheesefries.weather.CloudFlightLight;
 import org.realisticworldgen.client.AtmosphereFacade;
 import org.realisticworldgen.client.AtmosphereSky;
 import org.realisticworldgen.client.AtmosphereView;
@@ -16,11 +18,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(CloudStyleRouter.class)
 abstract class CloudFlightMixin {
+    @Unique private static final CloudFlightLight cheesefries$light = new CloudFlightLight();
     @Unique private static final CloudFlightHaze cheesefries$flight = new CloudFlightHaze();
 
     @Inject(method = "clearFrame", at = @At("HEAD"))
     private static void cheesefries$clearFlight(CallbackInfo ci) {
         cheesefries$flight.clear();
+        cheesefries$light.clear();
+    }
+
+    // Adjust the shared input to the cloud palettes only. The sampled
+    // darkness, vanilla rain, weather timeline and solar clock stay live.
+    @ModifyExpressionValue(method = "frameValues(Lorg/realisticworldgen/client/clouds/CloudStyleRouter$Frame;)"
+            + "Lorg/realisticworldgen/client/clouds/gpu/CloudFrameValues;", at = @At(value = "INVOKE",
+            target = "Lorg/realisticworldgen/client/AtmosphereFacade;cloudDarkness(DD)F"), require = 1, allow = 1)
+    private static float cheesefries$flightLight(float darkness) {
+        var eye = Minecraft.getInstance().player;
+        return cheesefries$light.update(darkness, AtmosphereView.player(), eye.getX(), eye.getEyeY(), eye.getZ());
     }
 
     // The overload without arguments reads the last frame. Change only the newly built uniforms.
@@ -29,10 +43,14 @@ abstract class CloudFlightMixin {
     private static CloudFrameValues cheesefries$flightHaze(CloudFrameValues frame) {
         var client = Minecraft.getInstance();
         var eye = client.player;
-        if (eye == null || !AtmosphereFacade.active(client.level) || !(AtmosphereSky.underDeckHaze() > 0)) {
+        if (eye == null || !AtmosphereFacade.active(client.level)) {
+            cheesefries$light.clear();
             cheesefries$flight.clear();
         } else {
-            cheesefries$flight.update(frame, AtmosphereView.player(), eye.getX(), eye.getEyeY(), eye.getZ());
+            double haze = AtmosphereSky.underDeckHaze();
+            cheesefries$light.restoreHaze(frame, haze);
+            if (haze > 0) cheesefries$flight.update(frame, AtmosphereView.player(), eye.getX(), eye.getEyeY(), eye.getZ());
+            else cheesefries$flight.clear();
         }
         return frame;
     }

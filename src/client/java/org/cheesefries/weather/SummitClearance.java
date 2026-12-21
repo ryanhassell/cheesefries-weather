@@ -59,11 +59,16 @@ public final class SummitClearance {
         double north = z + Math.min(0, vz), south = z + Math.max(0, vz);
         // Read each candidate chunk once, projecting only elevated terrain onto nearby nodes.
         int r = CloudRelief.OUTER;
-        int x0 = Math.max(ground.minChunkX(), (int) Math.ceil((west - r - 8) / 16));
-        int z0 = Math.max(ground.minChunkZ(), (int) Math.ceil((north - r - 8) / 16));
-        int x1 = Math.min(ground.minChunkX() + ground.side() - 1, (int) Math.floor((east + SPAN + r - 8) / 16));
-        int z1 = Math.min(ground.minChunkZ() + ground.side() - 1, (int) Math.floor((south + SPAN + r - 8) / 16));
-        if (x0 > x1 || z0 > z1) return;
+        int x0 = (int) Math.ceil((west - r - 8) / 16);
+        int z0 = (int) Math.ceil((north - r - 8) / 16);
+        int x1 = (int) Math.floor((east + SPAN + r - 8) / 16);
+        int z1 = (int) Math.floor((south + SPAN + r - 8) / 16);
+        terrain.includeDepartures(x0, z0, x1, z1);
+        x0 = Math.max(ground.minChunkX(), x0);
+        z0 = Math.max(ground.minChunkZ(), z0);
+        x1 = Math.min(ground.minChunkX() + ground.side() - 1, x1);
+        z1 = Math.min(ground.minChunkZ() + ground.side() - 1, z1);
+        if ((x0 > x1 || z0 > z1) && terrain.missingCount() == 0) return;
         Arrays.fill(grid, DATUM);
         for (int cz = z0; cz <= z1; cz++) for (int cx = x0; cx <= x1; cx++) {
             double wx = cx * 16.0 + 8, wz = cz * 16.0 + 8;
@@ -193,7 +198,10 @@ public final class SummitClearance {
             }
         }
         if (raised <= base || raised < MapLevels.base(other)) return 0;
-        return joinedTop(other, w, raised, base, Math.max(4, MapLevels.layerUnits(level)));
+        // B carves the upper surface as well as the underside. At a steep
+        // tile boundary leave one relief margin beyond the normal depth cap.
+        int overlap = Math.max(4, MapLevels.layerUnits(level));
+        return joinedTop(other, w, raised, base, overlap, puffy ? overlap : 0);
     }
 
     private long scan(TileKey key, int level, int[] words, CloudMap map, boolean puffy) {
@@ -245,11 +253,11 @@ public final class SummitClearance {
         int w = words[q], lower = MapLevels.base(w);
         if (!MapLevels.isOn(w) || lower >= base) return;
         if (base - lower <= overlap && MapLevels.top(original[q]) >= base + 2) return;
-        int top = joinedTop(original[p], original[q], base, lower, overlap);
+        int top = joinedTop(original[p], original[q], base, lower, overlap, 0);
         if (top > MapLevels.top(w)) words[q] = MapLevels.withHeights(w, lower, top);
     }
 
-    private static int joinedTop(int upperWord, int lowerWord, int base, int lower, int overlap) {
+    private static int joinedTop(int upperWord, int lowerWord, int base, int lower, int overlap, int extra) {
         int oldTop = MapLevels.top(lowerWord);
         if (oldTop <= MapLevels.base(upperWord) || MapLevels.top(upperWord) <= MapLevels.base(lowerWord)) return 0;
         int rise = base - lower;
@@ -257,7 +265,7 @@ public final class SummitClearance {
         // At steep steps B cuts into both faces. Allow for the step as well
         // as the pillow underside, bounded to avoid tall walls under cliffs.
         int margin = rise <= overlap ? overlap : rise + overlap;
-        return Math.min(base + margin, lower + MAX_JOIN_DEPTH);
+        return Math.min(base + margin, lower + MAX_JOIN_DEPTH + extra);
     }
 
     private double height(int i, int j) {
