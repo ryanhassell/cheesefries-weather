@@ -8,6 +8,7 @@ import org.realisticworldgen.client.clouds.SkyTileGrid.TileKey;
 import org.realisticworldgen.client.clouds.gpu.CloudWorker;
 import org.realisticworldgen.client.clouds.map.CloudMap;
 import org.realisticworldgen.client.clouds.map.MapLevels;
+import org.realisticworldgen.client.clouds.source.AtmosphereCloudSource;
 import org.realisticworldgen.client.clouds.style.b.PuffyVoxeliser;
 import org.realisticworldgen.planet.atmosphere.CloudGeometry;
 
@@ -39,6 +40,7 @@ public final class SummitClearance {
     private final int[] original = new int[CELLS * CELLS];
     private final BitSet edgeJoins = new BitSet(CELLS * CELLS);
     private TileKey active;
+    private boolean elevated;
     private int minI, minJ, maxI, maxJ;
     private double cameraX, cameraZ;
 
@@ -47,6 +49,7 @@ public final class SummitClearance {
         active = null;
         if (scene == null || key == null) return;
         if (!terrain.begin(scene)) return;
+        elevated = (scene.sourceId() >>> 48) == (AtmosphereCloudSource.ID_SIGNATURE >>> 48);
         GroundSnapshot ground = scene.ground();
         boolean missingWindow = ground.knownChunks() == 0;
         var drift = scene.view().drift(key.group());
@@ -166,6 +169,7 @@ public final class SummitClearance {
         for (int z = j * step; z < (j + 1) * step; z++)
             for (int x = i * step; x < (i + 1) * step; x++) floor = Math.max(floor, height(x, z));
         if (floor <= DATUM) return 0;
+        if (elevated) floor = CloudAltitude.display(floor);
         // Room for underside detail and rounding. Keep stale groups on distinct faces.
         return MapLevels.quantise(CloudMap.toUnits(floor - 20 + group * 8), level);
     }

@@ -4,11 +4,13 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.fog.FogData;
+import org.cheesefries.weather.OrdinaryFog;
 import org.cheesefries.weather.SkyTravel;
 import org.cheesefries.weather.StormTransition;
 import org.realisticworldgen.client.Air;
 import org.realisticworldgen.client.AirSky;
 import org.realisticworldgen.client.AtmosphereView;
+import org.realisticworldgen.client.FogDensity;
 import org.realisticworldgen.client.FogDensityOption;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,6 +25,24 @@ abstract class StormTransitionMixin {
     @Shadow private static double eventSand;
     @Shadow private static double eventBlizzard;
     @Shadow private static double eventObscurity;
+
+    // AirSky enters this call only for ordinary air. Preserve the incoming
+    // biome and effect fog, then let the original slider and hazards run.
+    @WrapOperation(method = "applyUnscaled", require = 1, allow = 1, at = @At(value = "INVOKE", target =
+            "Lorg/realisticworldgen/client/AtmosphereSky;applyFog(Lnet/minecraft/client/renderer/fog/FogData;DD)V"))
+    private static void cheesefries$weatherMist(FogData fog, double bank, double ground, Operation<Void> original) {
+        var before = FogDensity.Snapshot.of(fog);
+        original.call(fog, bank, ground);
+        OrdinaryFog.mist(fog, before);
+    }
+
+    // Front gloom has its own colour and distance pull after the bank pass.
+    // Do not change the actual storm signal, dust or snow strengths.
+    @ModifyExpressionValue(method = "applyUnscaled", require = 4, allow = 4, at = @At(value = "FIELD",
+            target = "Lorg/realisticworldgen/client/AirSky;gloom:D"))
+    private static double cheesefries$frontVeil(double gloom) {
+        return gloom * OrdinaryFog.SHARE;
+    }
 
     // WG assigns the stronger of blowing snow and dust to sand whenever a wall
     // contributes at all. A trace at the edge can then give sand half the

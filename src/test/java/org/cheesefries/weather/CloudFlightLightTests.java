@@ -52,6 +52,22 @@ class CloudFlightLightTests {
         }
     }
 
+    @Test void firstMissKeepsDaylightEvenWhenDarknessIsZero() {
+        for (int tick = 0; tick < 10; tick++) {
+            boolean ok = tick % 2 == 0;
+            light.update(0, ok ? 1 : 0, sample(tick, 1), edge + (ok ? -.125 : .125), 260, 0);
+            var view = frame(0, 0, 260, 0);
+            float before = view.bottomR;
+            light.daylight(view);
+            assertEquals(before, view.bottomR);
+        }
+        light.update(0, 0, sample(10, 1), edge + .125, 260, 0);
+        var view = frame(0, 0, 260, 0);
+        float before = view.bottomR;
+        light.daylight(view);
+        assertTrue(view.bottomR > before);
+    }
+
     @Test void sustainedLossClearsAndReturnsOncePerTick() {
         float previous = step(0, -1, 260);
         assertEquals(.92f, previous);

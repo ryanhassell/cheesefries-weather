@@ -3,6 +3,7 @@ package org.cheesefries.weather.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Minecraft;
 import org.cheesefries.weather.CloudHaze;
+import org.cheesefries.weather.CloudLook;
 import org.cheesefries.weather.SkyTravel;
 import org.realisticworldgen.client.AtmosphereSkyMapping;
 import org.realisticworldgen.client.AtmosphereView;
@@ -33,6 +34,14 @@ abstract class SkyTravelMixin {
             target = "Lorg/realisticworldgen/client/AtmosphereSkyMapping$Smoother;deckEnd:D"))
     private double cheesefries$deckVisibility(double end) {
         return CloudHaze.deckVisibility(end, renderEnd);
+    }
+
+    // Only the sky tint. Rain effects, thunder, visibility and simulation use the actual sample.
+    @ModifyExpressionValue(method = CHEESEFRIES_STEP, at = @At(value = "INVOKE",
+            target = "Lorg/realisticworldgen/client/AtmosphereSkyMapping;rainLevel(DD)D"), require = 1, allow = 1)
+    private double cheesefries$skyTint(double tint) {
+        var now = AtmosphereView.player();
+        return now.ready() ? tint * (.12 + .88 * CloudLook.wet(now)) : tint;
     }
 
     @Inject(method = "reset", at = @At("HEAD"))

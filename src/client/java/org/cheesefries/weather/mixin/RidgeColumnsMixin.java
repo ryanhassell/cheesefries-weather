@@ -6,6 +6,7 @@ import org.realisticworldgen.client.clouds.CloudSource;
 import org.realisticworldgen.client.clouds.GroundSnapshot;
 import org.realisticworldgen.client.clouds.LayerStack;
 import org.realisticworldgen.client.clouds.SceneSnapshot;
+import org.realisticworldgen.client.clouds.source.AtmosphereCloudSource;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,6 +29,11 @@ abstract class RidgeColumnsMixin {
             "Lorg/realisticworldgen/client/clouds/CloudSource;layers(DDDLorg/realisticworldgen/client/clouds/LayerStack;)V"))
     private void cheesefries$ridge(int row, CallbackInfo ci, @Local(ordinal = 0) double x,
                                     @Local(ordinal = 1) double z) {
+        // TileColumns uses positive cover for both slab heights and type selection.
+        // Ground fog has density, but no airborne slab. Keep its separate fog top
+        // and let the neighbouring deck fade to zero at its own altitude.
+        if (stack.lowType == LayerStack.FOG && source instanceof AtmosphereCloudSource)
+            stack.lowCover = 0;
         if (spacing == SceneSnapshot.NEAR_SPACING)
             CloudRelief.support(ground, x, z, stack, source, cheesefries$lifted);
     }

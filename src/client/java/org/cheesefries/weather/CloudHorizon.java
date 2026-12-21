@@ -46,7 +46,21 @@ public final class CloudHorizon {
     // A missing layer inherits the other side's heights. Approach that same
     // limit continuously, keeping the normal two-cell blend for established layers.
     public static void overlap(LayerStack near, LayerStack far, double t, LayerStack out) {
-        if (!near.nimbostratus && near.lowType != LayerStack.FOG) {
+        if (!near.nimbostratus && near.lowType == LayerStack.FOG && near.lowCover > 0 && far.lowCover > 0) {
+            // The far packet has no fog flag. Its airborne slab must fade out
+            // before the type flips, without inheriting fog density or ground Y.
+            if (t < .5) {
+                out.lowCover = (float) ((1 - 2 * t) * far.lowCover);
+                out.lowBaseY = far.lowBaseY;
+                out.lowTopY = far.lowTopY;
+            } else {
+                // TileColumns interpolates cover before picking a type. Leave
+                // one coarse sample (256 blocks, a quarter of the standard
+                // overlap) between the two kinds of cover. The near weight at
+                // 3/4 is smoothstep(3/4) = 27/32. Fog top stays independent.
+                out.lowCover = (float) (near.lowCover * Math.max(0, (32 * t - 27) / 5));
+            }
+        } else if (!near.nimbostratus && near.lowType != LayerStack.FOG) {
             double low = weight(near.lowCover, far.lowCover, t);
             if (low != t) {
                 out.lowBaseY = mix(near.lowBaseY, far.lowBaseY, low);

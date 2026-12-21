@@ -5,9 +5,11 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import org.cheesefries.weather.CloudFlightHaze;
 import org.cheesefries.weather.CloudFlightLight;
+import org.cheesefries.weather.OrdinaryFog;
 import org.realisticworldgen.client.AtmosphereFacade;
 import org.realisticworldgen.client.AtmosphereSky;
 import org.realisticworldgen.client.AtmosphereView;
+import org.realisticworldgen.client.FogDensityOption;
 import org.realisticworldgen.client.clouds.CloudStyleRouter;
 import org.realisticworldgen.client.clouds.gpu.CloudFrameValues;
 import org.spongepowered.asm.mixin.Mixin;
@@ -34,7 +36,8 @@ abstract class CloudFlightMixin {
             target = "Lorg/realisticworldgen/client/AtmosphereFacade;cloudDarkness(DD)F"), require = 1, allow = 1)
     private static float cheesefries$flightLight(float darkness) {
         var eye = Minecraft.getInstance().player;
-        return cheesefries$light.update(darkness, AtmosphereView.player(), eye.getX(), eye.getEyeY(), eye.getZ());
+        var now = AtmosphereView.player();
+        return cheesefries$light.palette(darkness, now, eye.getX(), eye.getEyeY(), eye.getZ());
     }
 
     // The overload without arguments reads the last frame. Change only the newly built uniforms.
@@ -47,10 +50,12 @@ abstract class CloudFlightMixin {
             cheesefries$light.clear();
             cheesefries$flight.clear();
         } else {
+            cheesefries$light.daylight(frame);
             double haze = AtmosphereSky.underDeckHaze();
             cheesefries$light.restoreHaze(frame, haze);
             if (haze > 0) cheesefries$flight.update(frame, AtmosphereView.player(), eye.getX(), eye.getEyeY(), eye.getZ());
             else cheesefries$flight.clear();
+            OrdinaryFog.aerial(frame, FogDensityOption.density());
         }
         return frame;
     }

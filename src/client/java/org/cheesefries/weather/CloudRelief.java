@@ -28,6 +28,10 @@ public final class CloudRelief {
         boolean mid = s.midCover > 0;
         if (!low && !mid && !(s.highCover > 0)) return;
         double floor = bottom(s, low, mid);
+        // Compare terrain in physical space. The ridge re-sample below comes back
+        // from the same source already raised, so never add the lift to its input.
+        boolean elevated = source instanceof CloudAltitude.Raised;
+        if (elevated) floor = CloudAltitude.physical(floor);
         if (!(floor < CloudGeometry.TOP_Y + CloudGeometry.CLEARANCE)) return;
         int x0 = Math.max(ground.minChunkX(), (int) Math.ceil((x - OUTER - 8) / 16));
         int x1 = Math.min(ground.minChunkX() + ground.side() - 1, (int) Math.floor((x + OUTER - 8) / 16));
@@ -67,6 +71,7 @@ public final class CloudRelief {
             // Very tall peaks can still exceed the tropopause lid.
             floor = bottom(s, low, mid);
         }
+        if (elevated) raised = CloudAltitude.display(raised);
         if (raised <= floor) return;
         // Preserve the existing top until the terrain reaches it. Respect the
         // minimum low-layer depths used by CloudGeometry without filling empty slabs.

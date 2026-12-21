@@ -12,13 +12,28 @@ public final class CloudFlightLight {
     private boolean tracked, covered, easing;
     private long source, generation, tick;
     private double x, y, z;
-    private float shown, raw;
+    private float shown, raw, shownWet;
 
     public void clear() {
         tracked = easing = false;
     }
 
+    public float palette(float darkness, AtmosphereNow now, double x, double y, double z) {
+        float wet = CloudLook.wet(now);
+        float shownLight = update(CloudLook.shade(darkness, wet), wet, now, x, y, z);
+        raw = darkness; // keep the independent visibility calculation on the original sample
+        return shownLight;
+    }
+
     public float update(float darkness, AtmosphereNow now, double eyeX, double eyeY, double eyeZ) {
+        return update(darkness, 0, now, eyeX, eyeY, eyeZ);
+    }
+
+    public void daylight(CloudFrameValues frame) {
+        if (tracked) CloudLook.daylight(frame, shownWet);
+    }
+
+    float update(float darkness, float wet, AtmosphereNow now, double eyeX, double eyeY, double eyeZ) {
         if (!now.ready() || !(now.staleFactor() > 0) || !Double.isFinite(eyeX)
                 || !Double.isFinite(eyeY) || !Double.isFinite(eyeZ)) {
             clear();
@@ -35,13 +50,18 @@ public final class CloudFlightLight {
         if (!tracked && !local) return darkness;
         raw = darkness;
         float target = local ? darkness : 0;
+        float targetWet = local ? wet : 0;
         if (tracked && (easing || local != covered)) {
             if (dt == 0) return shown;
             boolean firstMiss = covered && !local;
-            if (!firstMiss) shown = Math.clamp(target, shown - STEP, shown + STEP);
-            easing = shown != target;
+            if (!firstMiss) {
+                shown = Math.clamp(target, shown - STEP, shown + STEP);
+                shownWet = Math.clamp(targetWet, shownWet - STEP, shownWet + STEP);
+            }
+            easing = shown != target || shownWet != targetWet;
         } else {
             shown = target;
+            shownWet = targetWet;
         }
         tracked = true;
         covered = local;

@@ -1,7 +1,10 @@
 package org.cheesefries.weather.mixin;
 
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.client.clouds.LayerStack;
+import org.realisticworldgen.client.clouds.SceneSnapshot;
 import org.realisticworldgen.client.clouds.source.AtmosphereCloudSource;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -28,6 +31,36 @@ class CloudWindowTests {
 
     private static long key(int x, int z) {
         return ((long) x << 32) | (z & 0xffff_ffffL);
+    }
+
+    private static void bindColumn(RidgeColumnsMixin capture, String name, Object value) throws Exception {
+        var field = RidgeColumnsMixin.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(capture, value);
+    }
+
+    @Test void fogDensityCannotPullAdjacentTileCloudsDownToLoadedTerrain() throws Exception {
+        var capture = new RidgeColumnsMixin() {};
+        var ridge = method(RidgeColumnsMixin.class, "cheesefries$ridge",
+                int.class, CallbackInfo.class, double.class, double.class);
+        var stack = new LayerStack();
+        bindColumn(capture, "source", source);
+        bindColumn(capture, "stack", stack);
+        bindColumn(capture, "spacing", SceneSnapshot.NEAR_SPACING);
+        for (float ground : new float[]{135, 63}) {
+            for (byte type : new byte[]{LayerStack.FOG, LayerStack.STRATUS, LayerStack.CUMULUS}) {
+                stack.clear(ground);
+                stack.lowType = type;
+                stack.lowCover = .7f;
+                stack.fogTopY = 109;
+                stack.midCover = .4f;
+                ridge.invoke(capture, 0, null, 448, 256);
+                assertEquals(type == LayerStack.FOG ? 0f : .7f, stack.lowCover);
+                assertEquals(type, stack.lowType);
+                assertEquals(109, stack.fogTopY);
+                assertEquals(.4f, stack.midCover);
+            }
+        }
     }
 
     @Test void growingCumulusKeepsOneHistoryAcrossBothSeams() throws Exception {
