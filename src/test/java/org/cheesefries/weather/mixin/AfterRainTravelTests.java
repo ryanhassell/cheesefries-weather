@@ -1,5 +1,6 @@
 package org.cheesefries.weather.mixin;
 
+import net.minecraft.server.level.ParticleStatus;
 import org.junit.jupiter.api.Test;
 import org.realisticworldgen.client.Air;
 import org.realisticworldgen.client.AtmosphereView;
@@ -12,6 +13,20 @@ import static org.realisticworldgen.planet.atmosphere.SkyTravelTests.sample;
 import static org.realisticworldgen.planet.atmosphere.SkyTravelTests.window;
 
 class AfterRainTravelTests {
+    @Test void cachedSpotsResumeBiddingAsSoonAsParticlesAreEnabled() throws Exception {
+        var mixin = new AfterRainTravelMixin() {};
+        var hook = AfterRainTravelMixin.class.getDeclaredMethod("cheesefries$skipParticleBid",
+                boolean.class, Air.State.class);
+        hook.setAccessible(true);
+        var state = new Air.State();
+        for (var status : new ParticleStatus[]{ParticleStatus.ALL, ParticleStatus.MINIMAL,
+                ParticleStatus.DECREASED, ParticleStatus.MINIMAL, ParticleStatus.ALL}) {
+            state.particles = status;
+            assertEquals(status == ParticleStatus.MINIMAL, hook.invoke(mixin, false, state));
+            assertEquals(true, hook.invoke(mixin, true, state));
+        }
+    }
+
     @Test void aHiddenTraceCannotWetADryCanopyButStoredWaterStillDrains() throws Exception {
         var mixin = new AfterRainTravelMixin() {};
         var hook = AfterRainTravelMixin.class.getDeclaredMethod("cheesefries$displayedRain", float.class);

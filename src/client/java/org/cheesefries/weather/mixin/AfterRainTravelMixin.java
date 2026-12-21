@@ -9,6 +9,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -94,6 +95,15 @@ abstract class AfterRainTravelMixin {
         if (y < top) return false;
         return state.localWeather || state.level.getPrecipitationAt(state.scratch.set(x, y + 1, z))
                 == Biome.Precipitation.RAIN;
+    }
+
+    // Keep the wet timer and survey for the next drip sound. Minimal discards
+    // all three ordinary particles (drip, splash and ripple), so stop before
+    // checking every cached spot for the particle budget and emission passes.
+    @ModifyExpressionValue(method = "want", require = 1, allow = 1, at = @At(value = "INVOKE",
+            target = "Ljava/util/List;isEmpty()Z"))
+    private boolean cheesefries$skipParticleBid(boolean empty, Air.State state) {
+        return empty || state.particles == ParticleStatus.MINIMAL;
     }
 
     @Redirect(method = "weight", at = @At(value = "INVOKE",
