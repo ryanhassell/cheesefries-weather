@@ -20,6 +20,8 @@
     "RidgeRecordingMixin",
     "PrecipitationEdgeMixin",
     "RainVeilMixin",
+    "LocalSampleAccess",
+    "SleetMixin",
     "RippleSurfaceMixin",
     "RiverLeafMixin",
     "RiverSeedMixin",
