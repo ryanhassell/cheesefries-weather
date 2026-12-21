@@ -8,6 +8,11 @@ public final class DustWallExposure {
 
     private DustWallExposure() {}
 
+    public static boolean reachesSnow(double y, int top) {
+        // GroundParticle.tint starts at floor(y - .2) and searches down 26 blocks.
+        return y >= top + 1.0 && Math.floor(y - .2) - top <= 26;
+    }
+
     public static double crestShare(double height) {
         return AirBudget.fade(height, CREST, 130);
     }

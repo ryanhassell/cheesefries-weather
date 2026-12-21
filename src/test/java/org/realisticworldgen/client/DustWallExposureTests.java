@@ -2,9 +2,13 @@ package org.realisticworldgen.client;
 
 import org.cheesefries.weather.DustWallExposure;
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.fabric.WeatherEventPackets;
 import org.realisticworldgen.planet.WeatherEventState;
+import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 import static org.realisticworldgen.planet.WeatherEventState.Kind.*;
 
 class DustWallExposureTests {
@@ -69,6 +73,55 @@ class DustWallExposureTests {
             assertEquals(1, StormRoar.dustStrength(null, false));
         } finally {
             AirSky.forget();
+        }
+    }
+
+    @Test void swirlReleasesMustReachTheSnowThatSuppliesTheirTint() {
+        for (int top : new int[]{-42, 63, 244}) {
+            assertFalse(DustWallExposure.reachesSnow(top + .9, top));
+            assertTrue(DustWallExposure.reachesSnow(top + 1., top));
+            double limit = top + GroundParticle.GROUND_SEARCH + 1.2;
+            assertTrue(DustWallExposure.reachesSnow(limit - .001, top));
+            assertFalse(DustWallExposure.reachesSnow(limit + .001, top));
+        }
+    }
+
+    @Test void localSnowOverridesNaturalAndCommandedDustAtTheRidge() {
+        var snow = AtmosphereNow.Player.CALM.toVector();
+        snow[1] = .6f;
+        var player = AtmosphereNow.Player.of(snow);
+        var now = new AtmosphereNow(true, 42, 1, 1, 1, 1, 1, 1, false, null, null, 0, 0,
+                player, player, List.of(), List.of());
+        var storm = new WeatherEventState(SANDSTORM, 1, 0, false, 25);
+        for (boolean commanded : new boolean[]{false, true}) {
+            var packet = new WeatherEventPackets.State("test:ridge", 300, storm, commanded);
+            var event = LocalWeatherView.freshEvent(packet, 1000, "test:ridge", 1000);
+            var state = new Air.State();
+            state.skyOpen = true;
+            state.y = 65;
+            AirSky.forget();
+            try {
+                assertTrue(WindAir.haboobWall(state.skyOpen, event));
+                assertFalse(WindAir.haboobWall(false, event));
+                publish(state);
+                for (int tick = 0; tick <= 80; tick++) AirSky.tickLocalEventFog(state, event);
+                assertEquals(1, AirSky.eventDust());
+                assertEquals(1, StormRoar.localDust(state, event));
+                AtmosphereFacade.apply(state, now);
+                assertTrue(state.localWeather);
+                assertTrue(state.snow > 0);
+                assertEquals(AtmosphereFacade.snow(now), state.snow);
+                AirSky.tickLocalEventFog(state, event);
+                assertEquals(0, AirSky.eventDust());
+                assertEquals(0, StormRoar.localDust(state, event));
+                state.snow = 0;
+                SandLook.exposure(0);
+                AirSky.tickLocalEventFog(state, event);
+                assertEquals(0, AirSky.eventDust());
+                assertEquals(0, StormRoar.localDust(state, event));
+            } finally {
+                AirSky.forget();
+            }
         }
     }
 
