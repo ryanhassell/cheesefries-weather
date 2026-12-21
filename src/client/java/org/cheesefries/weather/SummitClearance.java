@@ -43,9 +43,9 @@ public final class SummitClearance {
     public void prepare(SceneSnapshot scene, TileKey key) {
         active = null;
         if (scene == null || key == null) return;
-        terrain.begin(scene);
+        if (!terrain.begin(scene)) return;
         GroundSnapshot ground = scene.ground();
-        if (ground.knownChunks() == 0) return;
+        boolean missingWindow = ground.knownChunks() == 0;
         var drift = scene.view().drift(key.group());
         cameraX = scene.view().camX() - drift.x() - key.tx() * (double) SkyTileGrid.TILE;
         cameraZ = scene.view().camZ() - drift.z() - key.tz() * (double) SkyTileGrid.TILE;
@@ -72,10 +72,10 @@ public final class SummitClearance {
         Arrays.fill(grid, DATUM);
         for (int cz = z0; cz <= z1; cz++) for (int cx = x0; cx <= x1; cx++) {
             double wx = cx * 16.0 + 8, wz = cz * 16.0 + 8;
-            double y = ground.groundY(wx, wz);
+            double y = missingWindow ? Double.NaN : ground.groundY(wx, wz);
             terrain.observe(cx, cz, y);
             if (y > CloudGeometry.SEA_Y && y <= CloudGeometry.TOP_Y + 1)
-                project(key, x, z, vx, vz, wx, wz, y, 1);
+                project(key, x, z, vx, vz, wx, wz, y, 0);
         }
         if (terrain.missingCount() == 0) return;
 
@@ -84,12 +84,12 @@ public final class SummitClearance {
         System.arraycopy(grid, 0, measured, 0, grid.length);
         for (int k = 0; k < terrain.missingCount(); k++) {
             project(key, x, z, vx, vz, terrain.chunkX(k) * 16.0 + 8, terrain.chunkZ(k) * 16.0 + 8,
-                    terrain.height(k), terrain.weight(k));
+                    terrain.height(k), terrain.fadeAge(k));
         }
     }
 
     private void project(TileKey key, double x, double z, double vx, double vz, double wx, double wz,
-                         double y, double weight) {
+                         double y, long fadeAge) {
         int r = CloudRelief.OUTER;
         double len2 = vx * vx + vz * vz;
         double west = x + Math.min(0, vx), east = x + Math.max(0, vx);
@@ -105,9 +105,9 @@ public final class SummitClearance {
                 double t = len2 > 0 ? Math.clamp((dx * vx + dz * vz) / len2, 0, 1) : 0;
                 double rx = dx - vx * t, rz = dz - vz * t;
                 double floor = CloudRelief.lift(grid[n], DATUM, y, rx * rx + rz * rz);
+                if (fadeAge > 0) floor = SummitTerrain.fade(floor, measured[n], fadeAge);
                 if (floor <= grid[n]) continue;
-                if (weight < 1) floor = measured[n] + weight * (floor - measured[n]);
-                grid[n] = Math.max(grid[n], floor);
+                grid[n] = floor;
                 active = key;
             }
         }

@@ -22,14 +22,18 @@ final class SummitTerrain {
     private int count, departures;
     private long source, tick;
     private int minX, minZ, side;
+    private long lastExpiry = Long.MIN_VALUE;
 
-    void begin(SceneSnapshot scene) {
+    boolean begin(SceneSnapshot scene) {
         count = 0;
         GroundSnapshot g = scene.ground();
         int x = g.minChunkX(), z = g.minChunkZ();
-        int size = g.knownChunks() == 0 ? 0 : g.side();
+        // A capture with no readable chunks still has a location. Only the
+        // explicit empty snapshot has no window and must discard the history.
+        int size = g.side();
         if (side != 0 && (size == 0 || source != scene.sourceId() || scene.gameTick() < tick
                 || x >= minX + side || z >= minZ + side || minX >= x + size || minZ >= z + size)) {
+            lastExpiry = Long.MIN_VALUE;
             Arrays.fill(heights, (short) 0);
             departures = 0;
         } else if (side != 0 && (minX != x || minZ != z || side != size)) {
@@ -52,6 +56,8 @@ final class SummitTerrain {
         minX = x;
         minZ = z;
         side = size;
+        // Skip the all-missing grid before first terrain and after expiry.
+        return g.knownChunks() != 0 || tick < lastExpiry;
     }
 
     // A shifted capture omits a row entirely instead of reporting missing heights.
@@ -78,6 +84,7 @@ final class SummitTerrain {
                 heights[p] = (short) y;
                 keys[p] = key;
                 observed[p] = tick;
+                lastExpiry = Math.max(lastExpiry, tick + HOLD + fadeLimit(heights[p]));
             } else {
                 heights[p] = 0;
             }
@@ -90,7 +97,7 @@ final class SummitTerrain {
     private boolean expired(int p) {
         // Never refresh the clock from a fallback, including repeated jobs on a paused tick.
         long age = tick - observed[p];
-        if (age < 0 || age >= HOLD + FADE) {
+        if (age < 0 || age >= HOLD + fadeLimit(heights[p])) {
             heights[p] = 0;
             return true;
         }
@@ -102,8 +109,20 @@ final class SummitTerrain {
     int chunkZ(int i) { return (int) keys[missing[i]]; }
     int height(int i) { return heights[missing[i]]; }
 
-    double weight(int i) {
-        long age = tick - observed[missing[i]];
-        return age <= HOLD ? 1 : 1 - (age - HOLD) / (double) FADE;
+    // A summit can lift a node by at most its height above sea level.
+    // Even Y704 therefore expires after the hold plus at most 641 ticks.
+    private static long fadeLimit(int height) {
+        return Math.max(FADE, height - (int) CloudGeometry.SEA_Y);
+    }
+
+    long fadeAge(int i) {
+        return Math.max(0, tick - observed[missing[i]] - HOLD);
+    }
+
+    static double fade(double floor, double measured, long age) {
+        // Keep the usual four-rebuild fade for small differences, even atop
+        // a high plateau. Limit larger losses to one block per elapsed tick.
+        double excess = floor - measured;
+        return Math.max(measured, floor - Math.min(age, excess * age / FADE));
     }
 }
