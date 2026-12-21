@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AtmosphereCloudSource.class)
 abstract class HorizonDeckMixin {
@@ -20,7 +21,7 @@ abstract class HorizonDeckMixin {
     @Shadow @Final private double[] far;
 
     @Inject(method = "fillNear", at = @At("TAIL"))
-    private void cheesefries$localCover(double x, double z, double groundY, LayerStack out, CallbackInfo ci) {
+    private void cheesefries$localCover(double x, double z, double groundY, LayerStack out, CallbackInfoReturnable<Boolean> ci) {
         CloudLook.distribute(out, CloudLook.wet(sample.rainIntensity, sample.snowIntensity));
     }
 

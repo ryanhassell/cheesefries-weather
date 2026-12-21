@@ -25,8 +25,8 @@ abstract class RidgeColumnsMixin {
 
     // The source has already applied the drift to these world coordinates.
     // Adjust only the displayed slabs, before the builder stores this node.
-    @Inject(method = "captureRow", at = @At(value = "INVOKE", shift = At.Shift.AFTER, target =
-            "Lorg/realisticworldgen/client/clouds/CloudSource;layers(DDDLorg/realisticworldgen/client/clouds/LayerStack;)V"))
+    @Inject(method = "captureRow", at = @At(value = "INVOKE_ASSIGN", target =
+            "Lorg/realisticworldgen/client/clouds/CloudSource;layersAndRain(DDDLorg/realisticworldgen/client/clouds/LayerStack;)F"))
     private void cheesefries$ridge(int row, CallbackInfo ci, @Local(ordinal = 0) double x,
                                     @Local(ordinal = 1) double z) {
         // TileColumns uses positive cover for both slab heights and type selection.
