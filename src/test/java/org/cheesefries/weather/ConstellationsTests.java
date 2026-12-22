@@ -76,7 +76,7 @@ class ConstellationsTests {
                 (float) (c * Math.sin(f.yaw())));
     }
 
-    @Test void everyCentreIsIndividuallyTargetableAndClearOfMoonAndRotationAxis() {
+    @Test void everyCentreIsIndividuallyTargetableAndClearOfMoon() {
         var figures = Constellations.ALL;
         for (int i = 0; i < figures.size(); i++) {
             var figure = figures.get(i);
@@ -93,14 +93,19 @@ class ConstellationsTests {
     }
 
     @Test void severalChartsStayWellAboveTheHorizonThroughoutTheNight() {
-        // The sky's Y rotation leaves height unchanged. The Z half-turn puts the moon overhead.
+        // SkyRenderer.renderSunMoonAndStars rotates Y(-90 degrees) then X(starAngle).
         for (int degrees = 90; degrees <= 270; degrees++) {
-            double angle = Math.toRadians(degrees);
+            var sky = new Matrix4f().rotateY((float) Math.toRadians(-90)).rotateX((float) Math.toRadians(degrees));
             int visible = 0;
-            for (var figure : Constellations.ALL) {
+            for (int i = 0; i < Constellations.ALL.size(); i++) {
+                var figure = Constellations.ALL.get(i);
                 var n = direction(figure);
-                double height = n.x * Math.sin(angle) + n.y * Math.cos(angle);
-                if (height > Math.sin(Math.toRadians(15))) visible++;
+                var world = sky.transformDirection(n, new Vector3f());
+                if (degrees == 90) assertEquals(-n.z, world.y, 1e-6f, figure.id());
+                if (world.y <= Math.sin(Math.toRadians(15))) continue;
+                visible++;
+                var view = new Matrix4f().lookAlong(world, new Vector3f(0, 1, 0)).mul(sky);
+                assertEquals(i, NightSky.target(view), figure.id());
             }
             assertTrue(visible >= 4, "sky rotation " + degrees);
             if (degrees == 180) assertEquals(Constellations.ALL.size(), visible);
