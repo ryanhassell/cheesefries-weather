@@ -14,6 +14,7 @@
     "CloudRecenterMixin",
     "CloudWindowMixin",
     "CrownChunkMixin",
+    "CycloneBoatMixin",
     "DustWallMixin",
     "LeafDriftAccess",
     "RidgeColumnsMixin",
