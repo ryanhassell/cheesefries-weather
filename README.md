@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.80
+# Cheesefries’ Weather & Effects 0.1.81
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -38,16 +38,16 @@ During a tropical cyclone, look for nearby boats rocking on exposed water as the
 
 ## Install
 
-Install this client extension with Core 0.14.80 and World Generator 0.15.80. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.81 and World Generator 0.15.81. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.80.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.81.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.80 and Mobs 0.62.80 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.81 and Mobs 0.62.81 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.80 · World Generator 0.15.80 · Biomes 0.6.80 · Mobs 0.62.80 · Weather & Effects 0.1.80
+Core 0.14.81 · World Generator 0.15.81 · Biomes 0.6.81 · Mobs 0.62.81 · Weather & Effects 0.1.81
