@@ -95,6 +95,69 @@ class StarGuideTests {
         assertEquals(StarGuide.aim(0, StarGuide.frame(-1, (float) Math.toRadians(150)), false, 0, 0), shifted);
     }
 
+    @Test void telescopePromptClearsSurvivalHudAtSmallUnicodeScales() {
+        for (int height = 120; height <= 360; height++) {
+            int y = ConstellationJournal.promptTop(height);
+            assertTrue(y >= 0 && y + 22 <= height - 51, "HUD at " + height);
+            assertTrue(y + 22 <= height / 2 - 16 || y >= height / 2 + 16, "lens at " + height);
+        }
+        assertEquals(22, ConstellationJournal.promptTop(120)); // 320x240 with forced Unicode
+        assertEquals(165, ConstellationJournal.promptTop(240));
+        assertEquals(205, ConstellationJournal.promptTop(280));
+        assertEquals(270, ConstellationJournal.promptTop(360));
+    }
+
+    @Test void landmarkRequiresAnIdentifiedFocusedFigureAndUsableHorizon() {
+        float midnight = (float) Math.PI;
+        long orion = StarGuide.frame(0, midnight);
+        assertNull(StarGuide.landmark(orion, Set.of()));
+        assertNull(StarGuide.landmark(StarGuide.frame(2, midnight), JOURNAL));
+        assertNull(StarGuide.landmark(MIDNIGHT, JOURNAL));
+        assertNull(StarGuide.landmark(-2L, JOURNAL));
+        assertNull(StarGuide.landmark(StarGuide.frame(Constellations.ALL.size(), midnight), JOURNAL));
+        assertNull(StarGuide.landmark(StarGuide.frame(0, Float.NaN), JOURNAL));
+        assertNull(StarGuide.landmark(StarGuide.frame(0, midnight / 2), JOURNAL));
+        // The Pickaxe passes directly overhead. A horizontal direction would flip there.
+        assertNull(StarGuide.landmark(StarGuide.frame(7, (float) Math.toRadians(119)), Set.of("pickaxe")));
+        assertEquals(new StarGuide.Bearing("SE", 157, 42), StarGuide.landmark(orion, JOURNAL));
+        assertEquals(new StarGuide.Bearing("NW", 320, 41),
+                StarGuide.landmark(StarGuide.frame(6, midnight), Set.of("salmon")));
+    }
+
+    @Test void compassTracksRotatingSkyOnBothSidesOfNorth() {
+        var all = new java.util.HashSet<String>();
+        for (var f : Constellations.ALL) all.add(f.id());
+        int north = 0, south = 0, wrap = 0;
+        for (int angle = 90; angle <= 270; angle++) {
+            float radians = (float) Math.toRadians(angle);
+            var sky = new Matrix4f().rotateY((float) -Math.PI / 2).rotateX(radians);
+            for (int i = 0; i < Constellations.ALL.size(); i++) {
+                var f = Constellations.ALL.get(i);
+                var world = new Vector3f(1, 0, 0).rotateZ(f.altitude()).rotateY(-f.yaw());
+                sky.transformDirection(world);
+                var at = StarGuide.landmark(StarGuide.frame(i, radians), all);
+                double height = Math.toDegrees(Math.asin(Math.clamp(world.y, -1f, 1f)));
+                if (Math.round(height) <= 0 || Math.round(height) >= 89) {
+                    assertNull(at);
+                    continue;
+                }
+                assertNotNull(at);
+                assertEquals(height, at.elevation(), .501);
+                assertTrue(at.azimuth() >= 0 && at.azimuth() < 360);
+                double bearing = Math.toDegrees(Math.atan2(world.x, -world.z));
+                assertEquals(0, Math.IEEEremainder(bearing - at.azimuth(), 360), .501);
+                if (world.z < 0) north++;
+                if (world.z > 0) south++;
+                if (at.azimuth() == 359 || at.azimuth() == 0) {
+                    assertEquals("N", at.direction());
+                    wrap++;
+                }
+            }
+        }
+        assertTrue(north > 0 && south > 0 && wrap > 0);
+        System.out.printf("Known centres: north=%d south=%d 359/0=%d%n", north, south, wrap);
+    }
+
     @Test void roundedInstructionsReacquireEveryVisibleFigureInTheRenderer() {
         int solved = 0, below = 0;
         for (int angle = 90; angle <= 270; angle++) {

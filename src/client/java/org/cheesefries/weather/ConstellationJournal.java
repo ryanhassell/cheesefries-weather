@@ -40,6 +40,8 @@ final class ConstellationJournal {
     private static final int DWELL = 14, NO_FRAME = -2;
     private static final AtomicLong sighting = new AtomicLong(NO_FRAME);
     static final MeteorWatch meteors = new MeteorWatch();
+    private static StarGuide.Bearing landmark;
+    private static Component landmarkTitle;
     private static Component meteor;
     private static int meteorTicks;
     private static final StarGuide guide = new StarGuide();
@@ -136,6 +138,7 @@ final class ConstellationJournal {
         sighting.set(NO_FRAME);
         open = false;
         lastAim = null;
+        landmark = null;
         target = -1;
         held = missed = announce = 0;
     }
@@ -175,6 +178,7 @@ final class ConstellationJournal {
         lastAim = aim;
         open = aim != null || next >= 0 || mc.player.getXRot() < -10 && mc.level.getSkyDarken() >= 7;
         if (next != target) {
+            landmark = null;
             target = next;
             held = announce = 0;
         }
@@ -182,15 +186,26 @@ final class ConstellationJournal {
         if (!open) return;
         if (!loaded) load(mc);
         if (announce > 0) announce--;
-        if (target < 0 || held >= DWELL) return;
-        held++;
-        if (held < DWELL) return;
-        if (requested == target) guide.clear();
-        String id = Constellations.ALL.get(target).id();
-        if (known.add(id)) {
-            announce = 60;
-            save(id);
+        if (target < 0) return;
+        boolean acquiring = held < DWELL;
+        if (acquiring) {
+            held++;
+            if (held < DWELL) return;
+            if (requested == target) guide.clear();
+            String id = Constellations.ALL.get(target).id();
+            if (known.add(id)) {
+                announce = 60;
+                save(id);
+            }
         }
+        if (announce > 0) return;
+        var at = mc.gui.hud.isHidden() ? null : StarGuide.landmark(frame, known);
+        if (at != null && !at.equals(landmark)) {
+            landmarkTitle = Component.translatable(GUIDE + "bearing", Constellations.ALL.get(target).name(),
+                    at.direction() + " " + at.azimuth() + "°", at.elevation());
+            if (acquiring && requested < 0) mc.getNarrator().saySystemQueued(landmarkTitle);
+        }
+        landmark = at;
     }
 
     private static void updateMeteor(Minecraft mc, boolean idle) {
@@ -273,6 +288,13 @@ final class ConstellationJournal {
         }
     }
 
+    static int promptTop(int height) {
+        int below = Math.max(height / 2 + 16, Math.min(height * 3 / 4, height - 75));
+        // Forced Unicode can round the GUI scale up. Keep both lines (13 + 9)
+        // above the armour row at height - 49, with two pixels of clearance.
+        return below + 22 <= height - 51 ? below : Math.max(2, height / 2 - 16 - 22);
+    }
+
     private static void draw(GuiGraphicsExtractor g) {
         if (!open) return;
         Minecraft mc = Minecraft.getInstance();
@@ -283,7 +305,7 @@ final class ConstellationJournal {
         var window = mc.getWindow();
         int scale = Math.max(1, window.getGuiScale());
         int center = window.getWidth() / (2 * scale), height = window.getHeight() / scale;
-        int y = Math.max(height / 2 + 16, Math.min(height * 3 / 4, height - 75));
+        int y = promptTop(height);
         if (lastAim != null) {
             if (mc.gui.hud.isHidden()) return;
             g.text(mc.font, guideName, center - mc.font.width(guideName) / 2, y, 0xfff8ebc7, true);
@@ -293,6 +315,7 @@ final class ConstellationJournal {
         var title = meteorTicks > 0 && !mc.gui.hud.isHidden() ? meteor
                 : target < 0 ? Component.translatable("weather.constellations.seek")
                 : held < DWELL ? Component.translatable("weather.constellations.hold")
+                : landmark != null && !mc.gui.hud.isHidden() ? landmarkTitle
                 : Component.literal(Constellations.ALL.get(target).name());
         var count = Component.translatable(announce > 0 ? (journal == null
                 ? "weather.constellations.session" : "weather.constellations.new") : "weather.constellations.count",

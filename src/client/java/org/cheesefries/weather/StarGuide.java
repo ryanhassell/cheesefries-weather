@@ -54,6 +54,21 @@ final class StarGuide {
         return project(index, angle(frame), yaw, pitch);
     }
 
+    record Bearing(String direction, int azimuth, int elevation) {}
+
+    // A centred, learned figure is a landmark. Measure its azimuth clockwise from
+    // world north (Minecraft yaw -180), independent of player yaw and latitude.
+    static Bearing landmark(long frame, Set<String> known) {
+        int index = (int) frame;
+        if (index < 0 || index >= Constellations.ALL.size()
+                || !known.contains(Constellations.ALL.get(index).id())) return null;
+        var at = project(index, angle(frame), -180, 0);
+        // A centre at the horizon or nearly overhead within the telescope lock cone
+        // cannot give a reliable direction to follow on the ground.
+        if (at == null || at.elevation() <= 0 || at.elevation() >= 89) return null;
+        return new Bearing(at.direction(), Math.floorMod(at.turn(), 360), at.elevation());
+    }
+
     static float angle(long frame) {
         return Float.intBitsToFloat((int) (frame >>> 32));
     }
