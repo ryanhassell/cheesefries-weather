@@ -24,12 +24,8 @@ abstract class SleetMixin {
     private void cheesefries$phase(Air.State state, double share, CallbackInfo ci) {
         cheesefries$pellets = 0;
         if (!state.localWeather || state.underwater || state.particles == ParticleStatus.MINIMAL) return;
-        var now = AtmosphereView.player();
-        if (!now.ready() || now.holding() || now.jumpBlend() > 0) return;
-        var camera = now.camera();
-        if (camera.sleet() > 0 && LocalSampleAccess.cheesefries$local(state)) {
-            cheesefries$pellets = SleetLook.fraction(camera.snow(), camera.sleet());
-        }
+        double fraction = SleetLook.fraction(AtmosphereView.player());
+        if (fraction > 0 && LocalSampleAccess.cheesefries$local(state)) cheesefries$pellets = fraction;
     }
 
     // Both sites are after the loaded column, roof, sight and cloud ceiling checks.

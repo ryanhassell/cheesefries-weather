@@ -1,10 +1,47 @@
 package org.cheesefries.weather;
 
 import org.junit.jupiter.api.Test;
+import org.realisticworldgen.planet.PlanetConfig;
+import org.realisticworldgen.planet.atmosphere.*;
+
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SleetLookTests {
+    private static WindowCodec.Window sleetWindow(int step, int game) {
+        var grid = new AtmosGrid(1, 17, 512, 8, 17 * 512, PlanetConfig.Topology.BOUNDED);
+        var state = new AtmosState(step, 100, grid.count());
+        var diag = new AtmosDiagnostics(grid.count());
+        Arrays.fill(state.ts, -7);
+        Arrays.fill(state.ta, -10);
+        Arrays.fill(diag.tDay, -.5f);
+        Arrays.fill(diag.hMeanY, 190);
+        Arrays.fill(diag.precip, .013f);
+        var frame = FrameQuantizer.build(state, diag, grid, 101, 0, 0, 0);
+        return WindowCodec.decode(WindowCodec.encode(frame, null, new WindowCodec.Clock(game, frame.tick(), 1)));
+    }
+
+    @Test void aClockCorrectionCannotTurnContinuousPelletsIntoFlakes() {
+        var timeline = new AtmosphereTimeline();
+        var eye = new AtmosphereTimeline.Probe(0, 241.62, 0, 240);
+        assertEquals(0, SleetLook.fraction(AtmosphereNow.EMPTY));
+        int held = 0, blending = 0;
+        for (int tick = 0; tick <= 500; tick++) {
+            if (tick == 0 || tick == 100) timeline.offerWindow(tick, sleetWindow(tick / 100, tick));
+            if (tick == 300) timeline.offerClock(new WindowCodec.Clock(tick, 1300, 1));
+            if (tick == 400) timeline.offerWindow(tick, sleetWindow(14, tick));
+            var view = timeline.advance(tick, eye, eye);
+            if (tick < 250) continue;
+            if (view.holding()) held++;
+            if (view.jumpBlend() > 0) blending++;
+            assertTrue(view.camera().snow() > .1);
+            assertEquals(view.camera().snow(), view.camera().sleet());
+            assertEquals(1, SleetLook.fraction(view), "pellet share at tick " + tick);
+        }
+        assertTrue(held > 0 && blending > 0);
+    }
+
     @Test void onlyThePelletShareWithinSnowCanConvert() {
         assertEquals(0, SleetLook.fraction(0, .2));
         assertEquals(0, SleetLook.fraction(1, 0));

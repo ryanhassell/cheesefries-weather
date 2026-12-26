@@ -1,8 +1,17 @@
 package org.cheesefries.weather;
 
+import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
+
 /** Ice pellets take a share of existing snow draws. No separate precipitation budget. */
 public final class SleetLook {
     private SleetLook() {}
+
+    // LocalSnow still spends the displayed snow during a clock hold and recovery.
+    // Both parts of that same camera sample already include the timeline blend and fade.
+    public static double fraction(AtmosphereNow now) {
+        if (!now.ready() || !(now.staleFactor() > 0)) return 0;
+        return fraction(now.camera().snow(), now.camera().sleet());
+    }
 
     public static double fraction(double snow, double sleet) {
         if (!Double.isFinite(snow) || !Double.isFinite(sleet) || snow <= 0 || sleet <= 0) return 0;
