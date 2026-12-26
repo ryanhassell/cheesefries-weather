@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.89
+# Cheesefries’ Weather & Effects 0.1.90
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -44,18 +44,22 @@ Watch where a salmon lands after a leap. If the river is moving, the ring follow
 
 During a tropical cyclone, look for nearby boats rocking on exposed water as the wind reaches gale strength. The motion is visual only. Steering and passenger movement stay the same.
 
+## Wind and thaw
+
+Watch an outdoor campfire during strong winds. Smoke leans downwind near the fire, while a solid wall upwind or a roof shelters the plume. On a dry thaw, the last layer of natural ice can leave a single drop on nearby grass or a fern. Both effects respect the Minimal particle setting.
+
 ## Install
 
-Install this client extension with Core 0.14.89 and World Generator 0.15.89. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.90 and World Generator 0.15.90. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.89.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.90.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.89 and Mobs 0.62.89 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.90 and Mobs 0.62.90 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.89 · World Generator 0.15.89 · Biomes 0.6.89 · Mobs 0.62.89 · Weather & Effects 0.1.89
+Core 0.14.90 · World Generator 0.15.90 · Biomes 0.6.90 · Mobs 0.62.90 · Weather & Effects 0.1.90
