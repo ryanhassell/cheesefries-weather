@@ -1,4 +1,14 @@
-# Weather & Effects · 26.3 visual route
+# Weather & Effects · 26.4.1
+
+## Sleet during a clock correction
+
+In sustained sleet, face a dark hillside from open ground. Look for tiny, fast ice chips among any slower flakes. If the weather clock catches up while the local mix stays icy, check that new chips keep falling through the correction and recovery. Switch to Minimal and let existing chips settle. Return to All, then enter the Nether while chips are falling. Check for strays on arrival. Record the particle setting and a short moving view. Use video to check for a pause in the fall.
+
+A controlled 26.4.1 replay in Planet r113 recorded ice pellets through the hold, correction and recovery. Minimal drew zero pellets. The client cleared 198 queued effects when leaving the Overworld and drew no residual ice in 84 frames in the Nether. This was a scripted weather sequence on a flat test world. Record a hillside view separately to check visibility against natural terrain.
+
+## Archived 26.3 visual route
+
+These notes describe an earlier build. Some commands, river names and water effects have since been retired.
 
 **MB-151 and MB-172 await play.** Commands checked in WG `2d1bcfa`, paired with Weather `6f1f363`. Use a disposable Creative planet with commands enabled, Fancy clouds, Particles All, Fog Density 100% and subtitles. Wait for `/planet atmosphere` to report running. Save matching shots with seed, position, direction, settings and `/weather query`. Repeat the first three scenes without Weather on the same dependencies.
 
@@ -8,7 +18,7 @@
 4. **Storm.** From dry ground use `/weather storm 2 here`. Compare sky darkness, ground rain, wind and sound outdoors, under glass and indoors. Rejoin and check for doubled audio. Between scenarios `/weather reset` fades **all** commanded weather. Use only on this test planet.
 5. **Clouds.** Face a hill. Use `/planetclouds stats on` and `/planetclouds debugsky frozen`. Cycle Vanilla, Evolved → Puffy Voxel → Soft Volumetric → Vanilla, Evolved. Check gaps, double decks and shadow stability. Compare Fast (first style, Low), Off and Fancy. Watch `/planetclouds debugsky rigid` drift for one minute. Save fallback notices and `[cloudstats]` from latest.log. Finish with `/planetclouds debugsky off` and `/planetclouds stats off`. Synthetic geometry cannot establish live fog behavior.
 
-## Historical checklist corrections
+### Historical checklist corrections
 
 - **cloud-ingame** retains the optional `/planetclouds probe on` and `/planetclouds probe off` with clouds enabled. Cold handovers can exceed two seconds. The stall limit is ten.
 - **p2-ingame** has obsolete authority and legacy fallback steps. Observe actual readiness and arrival times.
