@@ -6,6 +6,12 @@ In sustained sleet, face a dark hillside from open ground. Look for tiny, fast i
 
 A controlled 26.4.1 replay in Planet r113 recorded ice pellets through the hold, correction and recovery. Minimal drew zero pellets. The client cleared 198 queued effects when leaving the Overworld and drew no residual ice in 84 frames in the Nether. This was a scripted weather sequence on a flat test world. Record a hillside view separately to check visibility against natural terrain.
 
+## Storms on the Globe
+
+On the Globe, enable the atmosphere and hover over a surveyed chunk near you while ice pellets fall with rain. In the mixed band, the Globe should read **Rain + sleet** when pellets account for at least half the solid precipitation. Compare that with a mixed shower dominated by snowflakes. Check the reading again with the atmosphere hidden.
+
+On the Globe, turn the atmosphere on and zoom from the world view into a storm along the outer coast of a bounded planet. Slowly pan past the shore and back. Check that regional weather remains visible over the part of the map still inside the planet. Look for stale weather when changing region or dimension. Repeat with the atmosphere hidden to check for leftovers.
+
 ## Archived 26.3 visual route
 
 These notes describe an earlier build. Some commands, river names and water effects have since been retired.
