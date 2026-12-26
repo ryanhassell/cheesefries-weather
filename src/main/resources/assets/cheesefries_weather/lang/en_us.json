@@ -1,7 +1,21 @@
 {
   "weather.constellations.seek": "Sweep the night sky",
   "weather.constellations.hold": "Hold steady",
-  "weather.constellations.new": "Discovered  ·  %1$s / %2$s",
+  "weather.constellations.new": "Discovered  ·  %1$s / %2$s  ·  /stargaze",
   "weather.constellations.session": "This session only  ·  %1$s / %2$s",
-  "weather.constellations.count": "Constellations  ·  %1$s / %2$s"
+  "weather.constellations.count": "Constellations  ·  %1$s / %2$s",
+  "weather.constellations.guide.list": "Use /stargaze <name> with a journal entry below. Cancel with /stargaze off.\n%s",
+  "weather.constellations.guide.disabled": "Enable nightSky in cheesefries-weather.properties and restart to use the telescope guide.",
+  "weather.constellations.guide.empty": "Find your first constellation with a telescope on a clear night.",
+  "weather.constellations.guide.unknown": "Choose one of your discoveries with /stargaze.",
+  "weather.constellations.guide.ready": "Raise your telescope within a minute to find %s. Lower it to stop.",
+  "weather.constellations.guide.night": "Try again on a clear night in the Overworld.",
+  "weather.constellations.guide.off": "Telescope guidance off.",
+  "weather.constellations.guide.bearing": "%1$s  ·  %2$s  ·  %3$s° up",
+  "weather.constellations.guide.below": "Below the horizon",
+  "weather.constellations.guide.left": "Left %s°",
+  "weather.constellations.guide.right": "Right %s°",
+  "weather.constellations.guide.up": "Up %s°",
+  "weather.constellations.guide.down": "Down %s°",
+  "weather.constellations.guide.both": "%1$s  ·  %2$s"
 }

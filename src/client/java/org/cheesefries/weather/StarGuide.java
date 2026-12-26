@@ -1,0 +1,70 @@
+package org.cheesefries.weather;
+
+import java.util.List;
+import java.util.Set;
+
+/** One client request, scoped to the current journal. All angles except the renderer's starAngle are degrees. */
+final class StarGuide {
+    static final int LIFETIME = 60 * 20;
+    private static final String[] POINTS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    private int index = -1, remaining;
+    private boolean used;
+
+    static List<String> choices(Set<String> known) {
+        return Constellations.ALL.stream().map(Constellations.Figure::id).filter(known::contains).toList();
+    }
+
+    int select(Set<String> known, String id) {
+        clear();
+        if (known.contains(id)) {
+            for (int i = 0; i < Constellations.ALL.size(); i++) {
+                if (Constellations.ALL.get(i).id().equals(id)) {
+                    index = i;
+                    remaining = LIFETIME;
+                    break;
+                }
+            }
+        }
+        return index;
+    }
+
+    void clear() {
+        index = -1;
+        remaining = 0;
+        used = false;
+    }
+
+    int tick(boolean viewing) {
+        if (index < 0) return -1;
+        if (remaining-- <= 0 || (used && !viewing)) clear();
+        if (!viewing) return -1;
+        used = index >= 0;
+        return index;
+    }
+
+    record Aim(int index, int turn, int lift, int elevation, String direction) {}
+
+    static long frame(int index, float angle) {
+        return ((long) Float.floatToRawIntBits(angle) << 32) | (index & 0xffffffffL);
+    }
+
+    static Aim aim(int index, long frame, boolean hidden, float yaw, float pitch) {
+        // Only an unfocused, dark telescope frame can borrow the journal's two lines.
+        if (hidden || (int) frame != -1) return null;
+        float starAngle = Float.intBitsToFloat((int) (frame >>> 32));
+        if (index < 0 || index >= Constellations.ALL.size() || !Float.isFinite(starAngle)
+                || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return null;
+        var f = Constellations.ALL.get(index);
+        // Exact SkyRenderer order: Y(-90 degrees) * X(starAngle), before applying the camera.
+        double r = Math.cos(f.altitude()), x = r * Math.cos(f.yaw()), y = Math.sin(f.altitude()), z = r * Math.sin(f.yaw());
+        double s = Math.sin(starAngle), c = Math.cos(starAngle);
+        double altitude = Math.toDegrees(Math.asin(Math.clamp(y * c - z * s, -1, 1)));
+        if (altitude <= 0) return new Aim(index, 0, 0, -1, "");
+        // Minecraft yaw is zero looking south, positive to the right. Pitch increases downward.
+        double heading = Math.toDegrees(Math.atan2(y * s + z * c, x));
+        double delta = Math.IEEEremainder(heading - yaw, 360);
+        int point = (int) Math.floor((heading + 202.5) / 45) % 8;
+        return new Aim(index, (int) Math.round(delta), (int) Math.round(altitude + pitch),
+                (int) Math.round(altitude), POINTS[point]);
+    }
+}

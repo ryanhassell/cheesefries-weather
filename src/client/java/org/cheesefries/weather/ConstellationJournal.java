@@ -1,5 +1,10 @@
 package org.cheesefries.weather;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -24,13 +29,18 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** The sky pass publishes a sighting. Only the client tick can unlock or save it. */
 final class ConstellationJournal {
     private static final Identifier TELESCOPE = Identifier.fromNamespaceAndPath("realistic_worldgen", "telescope");
     private static final int DWELL = 14, NO_FRAME = -2;
-    private static final AtomicInteger sighting = new AtomicInteger(NO_FRAME);
+    private static final AtomicLong sighting = new AtomicLong(NO_FRAME);
+    private static final StarGuide guide = new StarGuide();
+    private static final String GUIDE = "weather.constellations.guide.";
+    private static Component guideName, guideSteps;
+    private static StarGuide.Aim lastAim;
+    private static boolean spoken;
     private static final Set<String> known = new HashSet<>();
     private static int target = -1, held, missed, announce;
     private static boolean open, loaded;
@@ -39,10 +49,11 @@ final class ConstellationJournal {
     private ConstellationJournal() {}
 
     static void install() {
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(command()));
         ClientTickEvents.END_CLIENT_TICK.register(ConstellationJournal::tick);
-        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> resetFocus());
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> resetWorld());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            resetFocus();
+            resetWorld();
             loaded = false;
             journal = null;
             known.clear();
@@ -52,13 +63,70 @@ final class ConstellationJournal {
                 ConstellationJournal::draw);
     }
 
-    static void observe(int index) {
-        sighting.set(index);
+    static LiteralArgumentBuilder<FabricClientCommandSource> command() {
+        return ClientCommands.literal("stargaze")
+                .executes(ctx -> request(ctx.getSource(), ""))
+                .then(ClientCommands.argument("figure", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            if (!loaded) {
+                                var mc = ctx.getSource().getClient();
+                                if (mc.player != null && mc.level != null) load(mc);
+                            }
+                            for (String id : StarGuide.choices(known)) {
+                                if (id.startsWith(builder.getRemainingLowerCase())) builder.suggest(id);
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(ctx -> request(ctx.getSource(), StringArgumentType.getString(ctx, "figure"))));
+    }
+
+    private static int request(FabricClientCommandSource source, String id) {
+        var mc = source.getClient();
+        if (mc.player == null || mc.level == null) return 0;
+        if ("off".equalsIgnoreCase(id)) {
+            guide.clear();
+            source.sendFeedback(Component.translatable(GUIDE + "off"));
+            return 1;
+        }
+        if (!NightSkyRenderer.enabled()) {
+            source.sendFeedback(Component.translatable(GUIDE + "disabled"));
+            return 0;
+        }
+        if (!loaded) load(mc);
+        if (id.isEmpty()) {
+            var ids = StarGuide.choices(known);
+            source.sendFeedback(ids.isEmpty() ? Component.translatable(GUIDE + "empty")
+                    : Component.translatable(GUIDE + "list", String.join(", ", ids)));
+            return 1;
+        }
+        if (mc.level.dimension() != Level.OVERWORLD || mc.level.isRaining() || mc.level.getSkyDarken() < 7) {
+            source.sendFeedback(Component.translatable(GUIDE + "night"));
+            return 0;
+        }
+        int index = guide.select(known, id.toLowerCase(java.util.Locale.ROOT));
+        if (index < 0) {
+            source.sendFeedback(Component.translatable(GUIDE + "unknown"));
+            return 0;
+        }
+        spoken = false;
+        source.sendFeedback(Component.translatable(GUIDE + "ready", Constellations.ALL.get(index).name()));
+        return 1;
+    }
+
+    // The renderer may publish while the client ticks. Keep focus and angle from the same sky pass.
+    static void observe(int index, float angle) {
+        sighting.set(StarGuide.frame(index, angle));
+    }
+
+    private static void resetWorld() {
+        guide.clear();
+        resetFocus();
     }
 
     private static void resetFocus() {
         sighting.set(NO_FRAME);
         open = false;
+        lastAim = null;
         target = -1;
         held = missed = announce = 0;
     }
@@ -75,11 +143,14 @@ final class ConstellationJournal {
     }
 
     private static void tick(Minecraft mc) {
-        if (!viewing(mc)) {
+        boolean viewing = viewing(mc);
+        int requested = guide.tick(viewing);
+        if (!viewing) {
             resetFocus();
             return;
         }
-        int next = sighting.getAndSet(NO_FRAME);
+        long frame = sighting.getAndSet(NO_FRAME);
+        int next = (int) frame;
         // Low frame rates can leave a tick without a new sky pass. Never count stale sightings.
         if (next == NO_FRAME) {
             if (++missed >= 4) resetFocus();
@@ -87,7 +158,11 @@ final class ConstellationJournal {
         }
         missed = 0;
         if (next < 0 || next >= Constellations.ALL.size()) next = -1;
-        open = next >= 0 || mc.player.getXRot() < -10 && mc.level.getSkyDarken() >= 7;
+        var aim = requested < 0 ? null : StarGuide.aim(requested, frame, mc.gui.hud.isHidden(),
+                mc.player.getYRot(), mc.player.getXRot());
+        if (aim != null && !aim.equals(lastAim)) updateGuide(mc, aim);
+        lastAim = aim;
+        open = aim != null || next >= 0 || mc.player.getXRot() < -10 && mc.level.getSkyDarken() >= 7;
         if (next != target) {
             target = next;
             held = announce = 0;
@@ -98,6 +173,7 @@ final class ConstellationJournal {
         if (target < 0 || held >= DWELL) return;
         held++;
         if (held < DWELL) return;
+        if (requested == target) guide.clear();
         String id = Constellations.ALL.get(target).id();
         if (known.add(id)) {
             announce = 60;
@@ -141,6 +217,24 @@ final class ConstellationJournal {
         }
     }
 
+    private static void updateGuide(Minecraft mc, StarGuide.Aim aim) {
+        var name = Constellations.ALL.get(aim.index()).name();
+        if (aim.elevation() < 0) {
+            guideName = Component.literal(name);
+            guideSteps = Component.translatable(GUIDE + "below");
+        } else {
+            guideName = Component.translatable(GUIDE + "bearing", name, aim.direction(), aim.elevation());
+            var turn = Component.translatable(GUIDE + (aim.turn() < 0 ? "left" : "right"), Math.abs(aim.turn()));
+            var lift = Component.translatable(GUIDE + (aim.lift() < 0 ? "down" : "up"), Math.abs(aim.lift()));
+            guideSteps = aim.turn() == 0 ? lift : aim.lift() == 0 ? turn
+                    : Component.translatable(GUIDE + "both", turn, lift);
+        }
+        if (!spoken) {
+            mc.getNarrator().saySystemQueued(Component.translatable(GUIDE + "both", guideName, guideSteps));
+            spoken = true;
+        }
+    }
+
     private static void draw(GuiGraphicsExtractor g) {
         if (!open) return;
         Minecraft mc = Minecraft.getInstance();
@@ -152,6 +246,12 @@ final class ConstellationJournal {
         int scale = Math.max(1, window.getGuiScale());
         int center = window.getWidth() / (2 * scale), height = window.getHeight() / scale;
         int y = Math.max(height / 2 + 16, Math.min(height * 3 / 4, height - 75));
+        if (lastAim != null) {
+            if (mc.gui.hud.isHidden()) return;
+            g.text(mc.font, guideName, center - mc.font.width(guideName) / 2, y, 0xfff8ebc7, true);
+            g.text(mc.font, guideSteps, center - mc.font.width(guideSteps) / 2, y + 13, 0xffb6cbdf, true);
+            return;
+        }
         var title = target < 0 ? Component.translatable("weather.constellations.seek")
                 : held < DWELL ? Component.translatable("weather.constellations.hold")
                 : Component.literal(Constellations.ALL.get(target).name());

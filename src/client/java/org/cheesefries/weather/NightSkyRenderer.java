@@ -45,10 +45,12 @@ public final class NightSkyRenderer implements AutoCloseable {
                 .withCull(false).build();
     }
 
+    static boolean enabled() { return OPTIONS.enabled(); }
+
     private GpuBuffer mesh;
     private boolean failed;
     private double tick;
-    private float clear;
+    private float clear, starAngle, observedAngle;
     private boolean scoped;
     private int observed = -1;
 
@@ -85,11 +87,13 @@ public final class NightSkyRenderer implements AutoCloseable {
         clear = state.rainBrightness;
         scoped = mesh != null && state.getDataOrDefault(SCOPED, false);
         observed = -1;
+        starAngle = state.starAngle;
+        observedAngle = Float.NaN;
     }
 
     // Also clear the lock on daylight frames, when vanilla skips renderStars entirely.
     public void finish() {
-        ConstellationJournal.observe(observed);
+        ConstellationJournal.observe(observed, observedAngle);
     }
 
     public boolean draw(RenderPass pass, PoseStack poses, float stars) {
@@ -109,6 +113,7 @@ public final class NightSkyRenderer implements AutoCloseable {
         Matrix4f sky = RenderSystem.getModelViewMatrixCopy().mul(poses.last().pose());
         drawRange(pass, sky, light, 0, NightSky.SKY);
         if (scoped && light >= .25f) {
+            observedAngle = starAngle;
             observed = NightSky.target(sky);
             if (observed >= 0) {
                 drawRange(pass, sky, light * NightSky.lineLight(sky, observed),
