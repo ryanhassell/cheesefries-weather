@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.84
+# Cheesefries’ Weather & Effects 0.1.85
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -16,7 +16,7 @@ On a clear Overworld night, look for three bright stars in a short row. They for
 
 Keep the HUD visible and sweep the sky slowly. When faint lines appear, center the figure and hold steady until the bar fills, about 0.7 seconds at normal speed. The telescope shows the name and your discovery count. Rain interrupts observation.
 
-To find a constellation again, type `/stargaze` for the IDs in your journal. If you have discovered Orion, try `/stargaze orion` and raise your telescope on a clear night. Follow the turn and tilt hints to center the figure. Use `/stargaze off` to cancel. The guide stops after one minute or when you lower the scope.
+To find a constellation again, type `/stargaze` for the IDs in your journal. If you have discovered Orion, try `/stargaze orion` and raise your telescope on a clear night. Follow the turn and tilt hints to center the figure. If the figure is below the horizon, the guide can show its direction at midnight. Use `/stargaze off` to cancel. The guide stops after one minute or when you lower the scope.
 
 There are 12 patterns to find. The six inspired by Earth’s sky use fictional positions and scales.
 
@@ -40,16 +40,16 @@ During a tropical cyclone, look for nearby boats rocking on exposed water as the
 
 ## Install
 
-Install this client extension with Core 0.14.84 and World Generator 0.15.84. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.85 and World Generator 0.15.85. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.84.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.85.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.84 and Mobs 0.62.84 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.85 and Mobs 0.62.85 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.84 · World Generator 0.15.84 · Biomes 0.6.84 · Mobs 0.62.84 · Weather & Effects 0.1.84
+Core 0.14.85 · World Generator 0.15.85 · Biomes 0.6.85 · Mobs 0.62.85 · Weather & Effects 0.1.85

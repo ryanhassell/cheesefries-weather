@@ -64,6 +64,37 @@ class StarGuideTests {
         assertEquals(-13, turned.lift());
     }
 
+    @Test void midnightHintMatchesTheLiveScopeEvenAfterTheFigureSets() {
+        int rising = 0, set = 0;
+        for (int i = 0; i < Constellations.ALL.size(); i++) {
+            var hint = StarGuide.midnight(i, 180, .5f);
+            assertEquals(StarGuide.aim(i, MIDNIGHT, false, 0, 0), hint);
+            assertTrue(hint.elevation() > 0);
+            for (int angle : new int[]{110, 250}) {
+                var live = StarGuide.aim(i, StarGuide.frame(-1, (float) Math.toRadians(angle)), false, 0, 0);
+                if (live.elevation() >= 0) continue;
+                assertEquals("", live.direction()); // Never present a future bearing as current.
+                if (angle < 180) rising++;
+                else set++;
+            }
+        }
+        assertTrue(rising > 0 && set > 0);
+        assertEquals("SE", StarGuide.midnight(0, 180, .5f).direction());
+        assertEquals(42, StarGuide.midnight(0, 180, .5f).elevation());
+    }
+
+    @Test void midnightUsesTheSuppliedSkyAndRequiresAnObservableCentre() {
+        assertNull(StarGuide.midnight(0, 90, .5f)); // Orion is still below this sky.
+        assertNull(StarGuide.midnight(0, 180, .1f));
+        assertNull(StarGuide.midnight(0, Float.NaN, .5f));
+        assertNull(StarGuide.midnight(0, 180, Float.NaN));
+        assertNull(StarGuide.midnight(-1, 180, .5f));
+        var shifted = StarGuide.midnight(0, 150, .5f);
+        assertNotNull(shifted);
+        assertNotEquals(StarGuide.midnight(0, 180, .5f), shifted);
+        assertEquals(StarGuide.aim(0, StarGuide.frame(-1, (float) Math.toRadians(150)), false, 0, 0), shifted);
+    }
+
     @Test void roundedInstructionsReacquireEveryVisibleFigureInTheRenderer() {
         int solved = 0, below = 0;
         for (int angle = 90; angle <= 270; angle++) {

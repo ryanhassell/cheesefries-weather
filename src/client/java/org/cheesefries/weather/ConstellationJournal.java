@@ -221,7 +221,10 @@ final class ConstellationJournal {
         var name = Constellations.ALL.get(aim.index()).name();
         if (aim.elevation() < 0) {
             guideName = Component.literal(name);
-            guideSteps = Component.translatable(GUIDE + "below");
+            var sky = mc.level.dimensionType();
+            var at = MidnightSky.lookup(aim.index(), sky.timelines(), sky.attributes());
+            guideSteps = at == null ? Component.translatable(GUIDE + "below")
+                    : Component.translatable(GUIDE + "midnight", at.direction(), at.elevation());
         } else {
             guideName = Component.translatable(GUIDE + "bearing", name, aim.direction(), aim.elevation());
             var turn = Component.translatable(GUIDE + (aim.turn() < 0 ? "left" : "right"), Math.abs(aim.turn()));

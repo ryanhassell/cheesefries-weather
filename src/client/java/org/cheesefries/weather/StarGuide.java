@@ -51,7 +51,17 @@ final class StarGuide {
     static Aim aim(int index, long frame, boolean hidden, float yaw, float pitch) {
         // Only an unfocused, dark telescope frame can borrow the journal's two lines.
         if (hidden || (int) frame != -1) return null;
-        float starAngle = Float.intBitsToFloat((int) (frame >>> 32));
+        return project(index, Float.intBitsToFloat((int) (frame >>> 32)), yaw, pitch);
+    }
+
+    // A clear-sky reference for a known figure, never a forecast of local weather.
+    static Aim midnight(int index, float degrees, float stars) {
+        if (!Float.isFinite(stars) || NightSky.light(stars, 1) < .25f) return null;
+        var at = project(index, (float) Math.toRadians(degrees), 0, 0);
+        return at != null && at.elevation() > 0 ? at : null;
+    }
+
+    private static Aim project(int index, float starAngle, float yaw, float pitch) {
         if (index < 0 || index >= Constellations.ALL.size() || !Float.isFinite(starAngle)
                 || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return null;
         var f = Constellations.ALL.get(index);

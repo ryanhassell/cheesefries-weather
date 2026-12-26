@@ -13,6 +13,7 @@
   "weather.constellations.guide.off": "Telescope guidance off.",
   "weather.constellations.guide.bearing": "%1$s  ·  %2$s  ·  %3$s° up",
   "weather.constellations.guide.below": "Below the horizon",
+  "weather.constellations.guide.midnight": "Below now  ·  Midnight %1$s, %2$s° up",
   "weather.constellations.guide.left": "Left %s°",
   "weather.constellations.guide.right": "Right %s°",
   "weather.constellations.guide.up": "Up %s°",
