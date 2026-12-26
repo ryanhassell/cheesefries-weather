@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Choose cloud detail in the same wrapped copy as the received weather window. */
@@ -27,10 +28,11 @@ abstract class CloudWindowMixin {
         return cacheWrapped ? cheesefries$nearest(z, ext[1], ext[3], wrapBuf[1]) : z;
     }
 
-    // A growing or clearing cumulus must keep its history across a wrap. Change
-    // only the packed map key after the two long node indices, leaving the
-    // coordinates used for sampling, drift and the exact-node fast path intact.
-    @ModifyVariable(method = "node", at = @At("STORE"), ordinal = 2, require = 1, allow = 1)
+    // Wrap the packed key at both Long.valueOf calls (lookup and insertion).
+    // This preserves the sampling coordinates without identifying a local by debug metadata.
+    @ModifyArg(method = "node(JJDD)Lorg/realisticworldgen/client/clouds/source/AtmosphereCloudSource$Node;",
+            at = @At(value = "INVOKE", target = "Ljava/lang/Long;valueOf(J)Ljava/lang/Long;"),
+            index = 0, require = 2, expect = 2, allow = 2)
     private long cheesefries$nodeKey(long key) {
         if (!cacheWrapped) return key;
         int x = cheesefries$nodeIndex((int) (key >> 32), wrapBuf[0]);
