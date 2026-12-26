@@ -27,6 +27,7 @@
     "RippleSurfaceMixin",
     "RiverLeafMixin",
     "RiverSeedMixin",
+    "SalmonLandingMixin",
     "ShelterTravelMixin",
     "SummitDeckMixin",
     "SkyTravelMixin",
