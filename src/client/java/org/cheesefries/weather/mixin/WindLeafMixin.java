@@ -75,11 +75,22 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
         var pos = BlockPos.containing(x, y, z);
         // A drop can reach the surface before leaving its column in the same tick.
         // Use the previous sample only to choose which block to check first.
-        if (y <= cheesefries$surface && (Math.floor(xo) != pos.getX() || Math.floor(zo) != pos.getZ())) {
+        double top = pos.getY() + 1.0;
+        if ((y <= cheesefries$surface || yo > top)
+                && (Math.floor(xo) != pos.getX() || Math.floor(zo) != pos.getZ())) {
             double exit = LeafSurface.exitHeight(xo, yo, zo, x, y, z);
             if (exit <= cheesefries$surface) {
                 var from = BlockPos.containing(xo, yo, zo);
                 if (exit <= LeafSurface.stopHeight(level.getBlockState(from), level, from)) {
+                    remove();
+                    return;
+                }
+            } else if (yo > top && exit <= top) {
+                // The last sample was above the snow. A gust can carry a leaf
+                // through a full bank's visible top and out the side before
+                // vanilla collides with the lower layers (or misses powder).
+                var lip = BlockPos.containing(xo, y, zo);
+                if (LeafSurface.snow(level.getBlockState(lip), level, lip, exit)) {
                     remove();
                     return;
                 }

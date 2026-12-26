@@ -46,6 +46,16 @@ public final class SkyTravel {
         return now.ready() && moved(now, state.x, state.y, state.z, null, false, state.underwater);
     }
 
+    // Keep a separate anchor while stored rain drains under snow or sleet. It
+    // must not replace the previous position used to spot an abrupt return warp.
+    public boolean leftWetCanopy(AtmosphereNow now, Air.State state, boolean storedWater) {
+        if (!now.ready()) return false;
+        boolean solidOnly = storedWater && state.localWeather && state.rain == 0 && state.snow > 0;
+        // Always update the anchor, but a local return to rain is not a teleport.
+        boolean outside = moved(now, state.x, state.y, state.z, null, false, solidOnly);
+        return solidOnly && outside;
+    }
+
     // Vanilla levels have no atmosphere windows or wrapped coordinates. Their
     // shelter, depth and bed readings depend only on the destination chunk.
     public boolean needsShelterSurvey(AtmosphereNow now, Air.State state) {

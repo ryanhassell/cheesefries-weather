@@ -370,6 +370,43 @@ class WindLeafCollisionTests {
         assertEquals(0, falseHits);
     }
 
+    @Test void gustsCanCrossTheTopAndSideOfASnowbankInOneStep() throws Exception {
+        int stopped = 0, passed = 0;
+        for (boolean alongX : new boolean[]{true, false}) for (int sign : new int[]{-1, 1})
+        for (int seam : new int[]{-16, 0, 16}) for (int layers : new int[]{-1, 8, 7, 0})
+        for (double contact : new double[]{.25, .75}) {
+            client.wind(alongX ? sign : 0, alongX ? 0 : sign, 0);
+            double phase = Math.atan2(alongX ? 0 : sign, alongX ? sign : 0);
+            var path = client.flight(phase);
+            double start = seam, y = -2;
+            // Reach Y -2 before or after leaving the bank halfway through tick 8.
+            for (int i = 1; i <= 8; i++) {
+                path.step();
+                start -= (alongX ? path.vx() : path.vz()) * (i == 8 ? .5 : 1);
+                y -= path.vy() * (i == 8 ? contact : 1);
+            }
+            var bank = layers == 0 ? ParticleScene.AIR
+                    : new ParticleScene.Cell(false, false, MapColor.SNOW, 0, layers);
+            try (var scene = new ParticleScene()) {
+                scene.sample = p -> p.getY() == -3 && ((alongX ? p.getX() : p.getZ()) < seam) == (sign > 0)
+                        ? bank : ParticleScene.AIR;
+                var leaf = (Leaf) type.getDeclaredConstructors()[0].newInstance(null,
+                        alongX ? start : .5, y, alongX ? .5 : start, null);
+                client.carry(leaf, phase);
+                for (int i = 1; i <= 8; i++) {
+                    assertTrue(leaf.isAlive());
+                    tick(leaf);
+                }
+                boolean hit = contact < .5 && (layers == 8 || layers == -1);
+                if (hit && !leaf.isAlive()) stopped++;
+                if (!hit && leaf.isAlive()) passed++;
+                assertTrue(scene.reads.size() <= 9);
+            }
+        }
+        assertEquals(24, stopped);
+        assertEquals(72, passed);
+    }
+
     @Test void aChangedBankIsCheckedAgainBeforeTrustingTheOldSurface() throws Exception {
         client.wind(.9, .9, 0);
         double phase = Math.PI / 4;

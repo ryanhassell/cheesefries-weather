@@ -33,6 +33,7 @@ abstract class AfterRainTravelMixin {
     @Unique private long cheesefries$canopyTick = Long.MIN_VALUE;
     @Unique private int cheesefries$dripLimit;
     @Unique private final SkyTravel cheesefries$canopy = new SkyTravel();
+    @Unique private final SkyTravel cheesefries$wetSite = new SkyTravel();
     @Unique private long cheesefries$arrival = Long.MIN_VALUE;
 
     @Shadow static double landingRain(Air.State state) { throw new AssertionError(); }
@@ -175,10 +176,12 @@ abstract class AfterRainTravelMixin {
     private boolean cheesefries$canopyChanged(boolean changed, Air.State state) {
         if (changed) {
             cheesefries$canopy.clear();
+            cheesefries$wetSite.clear();
             cheesefries$arrival = Long.MIN_VALUE;
         }
         var now = state.localWeather ? AtmosphereView.player() : AtmosphereNow.EMPTY;
-        if (!cheesefries$canopy.leftRainSite(now, state)) return changed;
+        boolean leftWetSite = cheesefries$wetSite.leftWetCanopy(now, state, canopyWater > 0);
+        if (!cheesefries$canopy.leftRainSite(now, state) && !leftWetSite) return changed;
         cheesefries$arrival = state.time;
         return true;
     }
