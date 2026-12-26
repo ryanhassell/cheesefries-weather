@@ -40,14 +40,18 @@ public final class CampfireGust {
         double speed = Math.hypot(windX, windZ);
         if (!(speed > 0) || !Double.isFinite(speed)) return false;
         int sx = (int) -Math.signum(windX), sz = (int) -Math.signum(windZ);
-        double stepX = speed / Math.abs(windX), stepZ = speed / Math.abs(windZ);
-        double nextX = stepX * .5, nextZ = stepZ * .5;
+        double ax = Math.abs(windX), az = Math.abs(windZ);
+        double endX = 8 * (ax / speed), endZ = 8 * (az / speed);
+        double nextX = .5, nextZ = .5;
         int x = 0, z = 0;
-        while (Math.min(nextX, nextZ) <= 8) {
-            boolean crossX = nextX <= nextZ, crossZ = nextZ <= nextX;
+        while (nextX <= endX || nextZ <= endZ) {
+            // Compare half-cell distances by cross multiplication. Summing rounded travel
+            // times can split an exact corner (e.g. 3:1 wind) and miss a shelter block.
+            double tx = nextX * az, tz = nextZ * ax;
+            boolean crossX = tx <= tz, crossZ = tz <= tx;
             if (crossX && crossZ && (!path.clear(x + sx, z) || !path.clear(x, z + sz))) return false;
-            if (crossX) { x += sx; nextX += stepX; }
-            if (crossZ) { z += sz; nextZ += stepZ; }
+            if (crossX) { x += sx; nextX++; }
+            if (crossZ) { z += sz; nextZ++; }
             if (!path.clear(x, z)) return false;
         }
         return true;

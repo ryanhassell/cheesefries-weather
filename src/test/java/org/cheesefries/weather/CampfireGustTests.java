@@ -80,6 +80,20 @@ class CampfireGustTests {
         assertTrue(CampfireGust.scale(gale, 50, 12, 400, 0, 0) < CampfireGust.scale(gale, 50, 12, 0, 0, 0));
     }
 
+    @Test void obliqueWireGustChecksBothSidesOfTheCornerOnlyAtTheTie() {
+        // Decoded wind from packed components (105, 35) at 0.36 m/s per step.
+        double x = 1.89f, z = .63f;
+        assertEquals(3 * z, x);
+        for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) {
+            CampfireGust.Passage west = (a, b) -> a != -2 * sx || b != 0;
+            CampfireGust.Passage northWest = (a, b) -> a != -sx || b != -sz;
+            assertFalse(CampfireGust.open(sx * x, sz * z, west));
+            assertFalse(CampfireGust.open(sx * x, sz * z, northWest));
+            assertTrue(CampfireGust.open(sx * x, sz * (z + 1e-7), west));
+            assertTrue(CampfireGust.open(sx * x, sz * (z - 1e-7), northWest));
+        }
+    }
+
     @Test void windbreakSheltersTheLeeAndAChimneyCannotLeakAcrossCorners() {
         assertFalse(CampfireGust.open(1, 0, (x, z) -> x != -3));
         assertTrue(CampfireGust.open(-1, 0, (x, z) -> x != -3));
