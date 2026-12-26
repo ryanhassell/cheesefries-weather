@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.90
+# Cheesefries’ Weather & Effects 0.1.91
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -48,18 +48,24 @@ During a tropical cyclone, look for nearby boats rocking on exposed water as the
 
 Watch an outdoor campfire during strong winds. Smoke leans downwind near the fire, while a solid wall upwind or a roof shelters the plume. On a dry thaw, the last layer of natural ice can leave a single drop on nearby grass or a fern. Both effects respect the Minimal particle setting.
 
+## Weather on the move
+
+- Grit rattles more quietly in a light breeze along canyon walls. It falls silent when you dive.
+- A swim no longer pauses the timer for drops falling from wet leaves.
+- Windblown leaves start at the right size for their distance, so the first frame no longer flashes a full-sized particle in the distance.
+
 ## Install
 
-Install this client extension with Core 0.14.90 and World Generator 0.15.90. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.91 and World Generator 0.15.91. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.90.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.91.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.90 and Mobs 0.62.90 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.91 and Mobs 0.62.91 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.90 · World Generator 0.15.90 · Biomes 0.6.90 · Mobs 0.62.90 · Weather & Effects 0.1.90
+Core 0.14.91 · World Generator 0.15.91 · Biomes 0.6.91 · Mobs 0.62.91 · Weather & Effects 0.1.91

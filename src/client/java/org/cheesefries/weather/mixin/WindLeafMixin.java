@@ -29,8 +29,15 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
     @Override public void cheesefries$release(WeatherVisuals.Flight flight) {
         cheesefries$flight = flight;
         cheesefries$fullSize = quadSize;
+        // The engine draws newly queued leaves before their first movement tick.
+        // Fade that first frame too, without shrinking the collision box.
+        quadSize = cheesefries$fullSize * cheesefries$cameraFade();
         cheesefries$surface = Double.NEGATIVE_INFINITY;
         oRoll = roll = flight.roll();
+    }
+
+    @Unique private float cheesefries$cameraFade() {
+        return LeafSurface.cameraFade(x, y, z, 48, 64);
     }
 
     @Inject(method = "tick()V", at = @At("HEAD"), cancellable = true)
@@ -40,7 +47,7 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
         ci.cancel();
         if (removed) return;
         if (lifetime-- <= 0) { remove(); return; }
-        float visible = LeafSurface.cameraFade(x, y, z, 48, 64);
+        float visible = cheesefries$cameraFade();
         if (visible <= 0 || !LeafSurface.loaded(level, x, z)) { remove(); return; }
         // The vanilla leaf layer is opaque. Taper only the sprite, keeping the collision
         // box and flight intact. Always start from the original size on camera return.

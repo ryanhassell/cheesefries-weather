@@ -2,6 +2,7 @@ package org.realisticworldgen.client;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.FallingLeavesParticle;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.world.level.material.MapColor;
@@ -127,6 +128,34 @@ class WindLeafCollisionTests {
             assertEquals(0, continued);
             assertEquals(32, scene.reads.size());
             assertEquals(32, scene.chunkChecks);
+        }
+    }
+
+    @Test void queuedCrownLeafAlreadyMatchesTheCameraFadeBeforeItsFirstTick() throws Exception {
+        try (var scene = new ParticleScene()) {
+            client.wind(.9, 0, 0);
+            for (int height : new int[]{0, 48, 52, 56, 60, 63, 64, 80, -56}) {
+                var engine = new ParticleEngine(null, null);
+                var leaf = spawn(80);
+                leaf.size(.075f);
+                var box = leaf.getBoundingBox();
+                scene.camera = new Vec3(.5, 80 + height, .5);
+                int reads = scene.reads.size(), checks = scene.chunkChecks;
+                String empty = engine.countParticles();
+                engine.add(leaf);
+                client.carry(leaf, .4);
+                engine.tick(); // Admits this frame's new leaves after ticking the existing groups.
+                assertNotEquals(empty, engine.countParticles());
+                float visible = .075f * (float) AirBudget.fade(Math.abs(height), 48, 64);
+                for (int frame = 0; frame < 16; frame++)
+                    assertEquals(visible, leaf.getQuadSize(frame / 16f), 1e-6, "height " + height);
+                assertEquals(box, leaf.getBoundingBox());
+                assertEquals(reads, scene.reads.size());
+                assertEquals(checks, scene.chunkChecks);
+                tick(leaf);
+                if (visible > 0) assertEquals(visible, leaf.getQuadSize(0), 1e-6);
+                else assertFalse(leaf.isAlive());
+            }
         }
     }
 

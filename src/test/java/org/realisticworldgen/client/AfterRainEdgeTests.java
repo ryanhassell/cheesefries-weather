@@ -18,6 +18,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+import org.realisticworldgen.planet.CanopyInterception;
 import org.realisticworldgen.planet.PlanetConfig.Topology;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
 
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.realisticworldgen.planet.atmosphere.SkyTravelTests.sample;
 import static org.realisticworldgen.planet.atmosphere.SkyTravelTests.window;
 
 class AfterRainEdgeTests {
@@ -204,6 +206,65 @@ class AfterRainEdgeTests {
                 }
             }
             assertTrue(scene.reads.isEmpty());
+        }
+    }
+
+    @Test void dryDiveDrainsStoredLeavesWithoutFillingOrDoubleSteppingThem() throws Exception {
+        var h = handlers();
+        var rain = h.getClass().getDeclaredMethod("cheesefries$wetRain", Air.State.class);
+        var storage = h.getClass().getDeclaredField("canopyWater");
+        rain.setAccessible(true);
+        storage.setAccessible(true);
+        var state = new Air.State();
+        double held = 0;
+        for (int i = 0; i < 240; i++) held = CanopyInterception.step(held, .16, .75).storage();
+        assertTrue(held > 0);
+        storage.setDouble(h, held);
+        // In air, WG owns the step later in want. Underwater, it skips the survey.
+        rain.invoke(h, state);
+        assertEquals(held, storage.getDouble(h));
+        state.underwater = true;
+        state.rain = .8f;
+        assertEquals(.8f, rain.invoke(h, state));
+        assertEquals(held, storage.getDouble(h));
+        state.rain = 0;
+        for (int i = 1; i <= 260; i++) {
+            state.time++;
+            rain.invoke(h, state);
+            held = CanopyInterception.step(held, 0, .75).storage();
+            assertEquals(held, storage.getDouble(h));
+            if (i == 10) {
+                assertTrue(held > 0);
+                for (int repeat = 0; repeat < 260; repeat++) rain.invoke(h, state);
+                assertEquals(held, storage.getDouble(h));
+            }
+        }
+        assertEquals(0, held);
+    }
+
+    @Test void submergedDriftCannotCarryAStormIntoAnotherWood() throws Exception {
+        var h = handlers();
+        var changed = h.getClass().getDeclaredMethod("cheesefries$canopyChanged", boolean.class, Air.State.class);
+        changed.setAccessible(true);
+        var s = new Air.State();
+        s.localWeather = true;
+        try {
+            for (var topology : new Topology[]{Topology.BOUNDED, Topology.WRAPPED}) {
+                var frame = window(topology, topology == Topology.WRAPPED ? 6 : 0, 8);
+                AtmosphereView.publishForTest(sample(frame, frame, .5));
+                s.x = topology == Topology.WRAPPED ? 511 : 0;
+                s.underwater = false;
+                assertEquals(true, changed.invoke(h, true, s));
+                s.underwater = true;
+                for (int step = 1; step <= 70; step++) {
+                    s.time++;
+                    s.x = topology == Topology.WRAPPED ? -513 + step : step;
+                    assertEquals(step == 65, changed.invoke(h, false, s));
+                    assertEquals(false, changed.invoke(h, false, s));
+                }
+            }
+        } finally {
+            AtmosphereView.publishForTest(AtmosphereNow.EMPTY);
         }
     }
 

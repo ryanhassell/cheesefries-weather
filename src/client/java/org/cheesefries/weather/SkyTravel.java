@@ -25,7 +25,7 @@ public final class SkyTravel {
     }
 
     public boolean moved(AtmosphereNow now, double x, double y, double z) {
-        return moved(now, x, y, z, null, true);
+        return moved(now, x, y, z, null, true, false);
     }
 
     /** Ease toward WG's missing-data sky instead of importing a distant packet's edge storm. */
@@ -41,7 +41,9 @@ public final class SkyTravel {
     // Runoff belongs to the site being left. A distant destination need not be
     // loaded or covered yet, but the previous window still tells us how to wrap.
     public boolean leftRainSite(AtmosphereNow now, Air.State state) {
-        return now.ready() && moved(now, state.x, state.y, state.z, null, false);
+        // No canopy survey during a dive. Measure displacement from the last site,
+        // even if a swimmer crosses the whole survey area in small steps.
+        return now.ready() && moved(now, state.x, state.y, state.z, null, false, state.underwater);
     }
 
     // Vanilla levels have no atmosphere windows or wrapped coordinates. Their
@@ -52,7 +54,7 @@ public final class SkyTravel {
 
     private boolean survey(AtmosphereNow now, Air.State state, boolean requireFrame) {
         boolean arrival = moved(requireFrame ? now : AtmosphereNow.EMPTY, state.x, state.y, state.z,
-                state.level, requireFrame);
+                state.level, requireFrame, false);
         waterArrival = arrival && submerged && state.underwater;
         submerged = state.underwater;
         return arrival;
@@ -67,7 +69,8 @@ public final class SkyTravel {
         }
     }
 
-    private boolean moved(AtmosphereNow now, double x, double y, double z, ClientLevel level, boolean requireFrame) {
+    private boolean moved(AtmosphereNow now, double x, double y, double z, ClientLevel level,
+                          boolean requireFrame, boolean holdSite) {
         if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
         double dx = x - this.x, dy = y - this.y, dz = z - this.z;
         // Match the 26.3 position packet's long move boundary. A wrapped seam is local travel.
@@ -83,6 +86,7 @@ public final class SkyTravel {
         }
         if (jump && level != null && !level.getChunkSource().hasChunk(
                 SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z))) return false;
+        if (holdSite && !jump && Double.isFinite(this.x)) return false;
         this.x = x;
         this.y = y;
         this.z = z;

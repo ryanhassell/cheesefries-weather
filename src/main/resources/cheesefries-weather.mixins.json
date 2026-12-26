@@ -8,6 +8,7 @@
     "AshBedMixin",
     "AtmosphereSkyAccess",
     "CampfireGustMixin",
+    "CanyonWindMixin",
     "CloudAltitudeMixin",
     "CloudEyeMixin",
     "CloudImmersionMixin",

@@ -29,6 +29,8 @@ import org.spongepowered.asm.mixin.injection.Slice;
 @Mixin(targets = "org.realisticworldgen.client.AfterRain")
 abstract class AfterRainTravelMixin {
     @Shadow private double landing;
+    @Shadow private double canopyWater;
+    @Unique private long cheesefries$canopyTick = Long.MIN_VALUE;
     @Unique private int cheesefries$dripLimit;
     @Unique private final SkyTravel cheesefries$canopy = new SkyTravel();
     @Unique private long cheesefries$arrival = Long.MIN_VALUE;
@@ -40,7 +42,17 @@ abstract class AfterRainTravelMixin {
     @Redirect(method = "want", at = @At(value = "FIELD", ordinal = 0,
             target = "Lorg/realisticworldgen/client/Air$State;rain:F"))
     private float cheesefries$wetRain(Air.State state) {
-        return (float) cheesefries$siteRain(state);
+        float rain = state.rain == 0 ? 0 : (float) cheesefries$siteRain(state);
+        // WG clears the spots and returns before its canopy step while swimming.
+        // Let stored water drain on dry ticks without surveying or wetting unseen leaves.
+        if (state.underwater && rain == 0 && canopyWater > 0 && state.time != cheesefries$canopyTick) {
+            // Exact dry branch of CanopyInterception.step without a per-tick State allocation.
+            // WG clears the store when cover is zero. A frozen world may repeat the same tick.
+            double w = canopyWater;
+            canopyWater = w - Math.min(w, .00035 + .00465 * w * w * w);
+        }
+        cheesefries$canopyTick = state.time;
+        return rain;
     }
 
     // Air runs before AtmosphereView updates its camera. The first sample
