@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.96
+# Cheesefries’ Weather & Effects 0.1.97
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,7 +6,7 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-Campfire smoke now respects a shelter block when the wind crosses its corner at a sharp angle. The check uses the same eight-block range and keeps the existing smoke density.
+This client update pairs Weather & Effects with World Generator 0.15.97. The shared cloud renderer in World Generator reduces speckles on distant storm edges when Smooth Transitions is enabled. Weather settings and saved preferences stay in place.
 
 ## Overview
 
@@ -78,16 +78,16 @@ Sleet now keeps falling as ice pellets while the weather clock catches up. Pelle
 
 ## Install
 
-Install this client extension with Core 0.14.96 and World Generator 0.15.96. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.97 and World Generator 0.15.97. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.96.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.97.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.96 and Mobs 0.62.96 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.97 and Mobs 0.62.97 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.96 · World Generator 0.15.96 · Biomes 0.6.96 · Mobs 0.62.96 · Weather & Effects 0.1.96
+Core 0.14.97 · World Generator 0.15.97 · Biomes 0.6.97 · Mobs 0.62.97 · Weather & Effects 0.1.97
