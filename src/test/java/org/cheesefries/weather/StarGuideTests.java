@@ -11,6 +11,29 @@ class StarGuideTests {
     private static final Set<String> JOURNAL = Set.of("orion", "big_dipper", "obsolete");
     private static final long MIDNIGHT = StarGuide.frame(-1, (float) Math.PI);
 
+    @Test void discoveryRequiresAnAboveHorizonRayFromTheFocusedFrame() {
+        assertNull(StarGuide.sight(MIDNIGHT));
+        assertNull(StarGuide.sight(StarGuide.frame(0, Float.NaN)));
+        assertNull(StarGuide.sight(StarGuide.frame(1, (float) Math.PI / 2)));
+        for (int i = 0; i < Constellations.ALL.size(); i++) {
+            var f = Constellations.ALL.get(i);
+            for (int degrees = 90; degrees <= 270; degrees += 5) {
+                float angle = (float) Math.toRadians(degrees);
+                var centre = new Vector3f(1, 0, 0).rotateZ(f.altitude()).rotateY(-f.yaw());
+                var world = new Matrix4f().rotateY(-(float) Math.PI / 2).rotateX(angle).transformDirection(centre);
+                var ray = StarGuide.sight(StarGuide.frame(i, angle));
+                if (world.y <= 0) {
+                    assertNull(ray);
+                } else {
+                    assertNotNull(ray);
+                    assertEquals(world.x, ray.x, 1e-6);
+                    assertEquals(world.y, ray.y, 1e-6);
+                    assertEquals(world.z, ray.z, 1e-6);
+                }
+            }
+        }
+    }
+
     @Test void namesAndSelectionsAreRestrictedToSavedFigures() {
         var g = new StarGuide();
         assertTrue(StarGuide.choices(Set.of()).isEmpty());

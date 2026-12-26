@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.93
+# Cheesefries’ Weather & Effects 0.1.94
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -62,18 +62,22 @@ Fixed a startup or rendering failure that could occur when the companion World G
 
 A leaf blowing over a snowbank now checks the snow surface along its path, so it can land on the lip without slipping through the drift. Drips from a wet canopy no longer follow you across a teleport or persist through a long walk into cold sleet. This remains a client-only mod.
 
+## Observing the night sky
+
+Use a handheld telescope or a mounted one to frame a constellation and hold it steady for about 0.7 seconds. A roof or hillside blocks discovery. A clear line of sight through a glass window works. Your journal keeps previously learned shapes and now gives a better hint when the stars are hidden by weather. Weather & Effects remains client-only.
+
 ## Install
 
-Install this client extension with Core 0.14.93 and World Generator 0.15.93. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.94 and World Generator 0.15.94. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.93.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.94.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.93 and Mobs 0.62.93 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.94 and Mobs 0.62.94 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.93 · World Generator 0.15.93 · Biomes 0.6.93 · Mobs 0.62.93 · Weather & Effects 0.1.93
+Core 0.14.94 · World Generator 0.15.94 · Biomes 0.6.94 · Mobs 0.62.94 · Weather & Effects 0.1.94

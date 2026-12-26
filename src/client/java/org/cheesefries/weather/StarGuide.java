@@ -1,5 +1,7 @@
 package org.cheesefries.weather;
 
+import net.minecraft.world.phys.Vec3;
+
 import java.util.List;
 import java.util.Set;
 
@@ -80,17 +82,28 @@ final class StarGuide {
         return at != null && at.elevation() > 0 ? at : null;
     }
 
-    private static Aim project(int index, float starAngle, float yaw, float pitch) {
-        if (index < 0 || index >= Constellations.ALL.size() || !Float.isFinite(starAngle)
-                || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return null;
+    // Use the rendered centre, not the rounded journal bearing or the edge of the lock cone.
+    static Vec3 sight(long frame) {
+        var ray = direction((int) frame, angle(frame));
+        return ray != null && ray.y > 0 ? ray : null;
+    }
+
+    private static Vec3 direction(int index, float starAngle) {
+        if (index < 0 || index >= Constellations.ALL.size() || !Float.isFinite(starAngle)) return null;
         var f = Constellations.ALL.get(index);
         // Exact SkyRenderer order: Y(-90 degrees) * X(starAngle), before applying the camera.
         double r = Math.cos(f.altitude()), x = r * Math.cos(f.yaw()), y = Math.sin(f.altitude()), z = r * Math.sin(f.yaw());
         double s = Math.sin(starAngle), c = Math.cos(starAngle);
-        double altitude = Math.toDegrees(Math.asin(Math.clamp(y * c - z * s, -1, 1)));
+        return new Vec3(-(y * s + z * c), y * c - z * s, x);
+    }
+
+    private static Aim project(int index, float starAngle, float yaw, float pitch) {
+        var ray = direction(index, starAngle);
+        if (ray == null || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return null;
+        double altitude = Math.toDegrees(Math.asin(Math.clamp(ray.y, -1, 1)));
         if (altitude <= 0) return new Aim(index, 0, 0, -1, "");
         // Minecraft yaw is zero looking south, positive to the right. Pitch increases downward.
-        double heading = Math.toDegrees(Math.atan2(y * s + z * c, x));
+        double heading = Math.toDegrees(Math.atan2(-ray.x, ray.z));
         double delta = Math.IEEEremainder(heading - yaw, 360);
         return new Aim(index, (int) Math.round(delta), (int) Math.round(altitude + pitch),
                 (int) Math.round(altitude), compass(heading));

@@ -51,7 +51,8 @@ final class ConstellationJournal {
     private static boolean spoken;
     private static final Set<String> known = new HashSet<>();
     private static int target = -1, held, missed, announce;
-    private static boolean open, loaded;
+    private static boolean open, loaded, blocked;
+    private static int checkIn;
     private static Path journal;
 
     private ConstellationJournal() {}
@@ -140,7 +141,8 @@ final class ConstellationJournal {
         lastAim = null;
         landmark = null;
         target = -1;
-        held = missed = announce = 0;
+        held = missed = announce = checkIn = 0;
+        blocked = false;
     }
 
     private static boolean viewing(Minecraft mc) {
@@ -176,17 +178,31 @@ final class ConstellationJournal {
                 mc.player.getYRot(), mc.player.getXRot());
         if (aim != null && !aim.equals(lastAim)) updateGuide(mc, aim);
         lastAim = aim;
-        open = aim != null || next >= 0 || mc.player.getXRot() < -10 && mc.level.getSkyDarken() >= 7;
+        open = aim != null || next >= 0 || Float.isFinite(StarGuide.angle(frame))
+                && mc.player.getXRot() < -10 && mc.level.getSkyDarken() >= 7;
         if (next != target) {
             landmark = null;
             target = next;
-            held = announce = 0;
+            held = announce = checkIn = 0;
+            blocked = false;
         }
         updateMeteor(mc, open && next < 0 && requested < 0 && Float.isFinite(StarGuide.angle(frame)));
         if (!open) return;
         if (!loaded) load(mc);
         if (announce > 0) announce--;
         if (target < 0) return;
+        // Sky passes precede terrain. Check on lock, periodically and again before recording.
+        if (--checkIn <= 0 || held == DWELL - 1) {
+            var ray = StarGuide.sight(frame);
+            blocked = ray == null || !clearLine(mc, ray.x, ray.y, ray.z);
+            checkIn = 5;
+        }
+        if (blocked) {
+            landmark = null;
+            held = announce = 0;
+            open = mc.player.getXRot() < 0 && !mc.gui.hud.isHidden();
+            return;
+        }
         boolean acquiring = held < DWELL;
         if (acquiring) {
             held++;
@@ -208,6 +224,13 @@ final class ConstellationJournal {
         landmark = at;
     }
 
+    private static boolean clearLine(Minecraft mc, double x, double y, double z) {
+        var from = mc.gameRenderer.mainCamera().position();
+        var to = from.add(128 * x, 128 * y, 128 * z);
+        return mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL,
+                ClipContext.Fluid.ANY, mc.player)).getType() == HitResult.Type.MISS;
+    }
+
     private static void updateMeteor(Minecraft mc, boolean idle) {
         var hit = meteors.poll(mc.level.getGameTime());
         if (!idle || mc.gui.hud.isHidden()) {
@@ -221,10 +244,7 @@ final class ConstellationJournal {
         var p = sky.camera();
         if (!MeteorWatch.clearSky(p.cloudLow(), p.cloudMid(), p.cloudHigh(),
                 p.cloudConvective(), p.fogDensity())) return;
-        var from = mc.gameRenderer.mainCamera().position();
-        var to = from.add(128 * hit.x(), 128 * hit.y(), 128 * hit.z());
-        if (mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL,
-                ClipContext.Fluid.ANY, mc.player)).getType() != HitResult.Type.MISS) return;
+        if (!clearLine(mc, hit.x(), hit.y(), hit.z())) return;
         meteor = Component.translatable(GUIDE + "bearing", Component.translatable("weather.constellations.meteor"),
                 hit.direction(), hit.elevation());
         meteorTicks = 40;
@@ -314,6 +334,7 @@ final class ConstellationJournal {
         }
         var title = meteorTicks > 0 && !mc.gui.hud.isHidden() ? meteor
                 : target < 0 ? Component.translatable("weather.constellations.seek")
+                : blocked ? Component.translatable("weather.constellations.blocked")
                 : held < DWELL ? Component.translatable("weather.constellations.hold")
                 : landmark != null && !mc.gui.hud.isHidden() ? landmarkTitle
                 : Component.literal(Constellations.ALL.get(target).name());
@@ -323,7 +344,7 @@ final class ConstellationJournal {
         g.text(mc.font, title, center - mc.font.width(title) / 2, y, 0xfff8ebc7, true);
         g.text(mc.font, count, center - mc.font.width(count) / 2, y + 13,
                 announce > 0 ? 0xffffd37b : 0xffb6cbdf, true);
-        if (target >= 0 && held < DWELL) {
+        if (target >= 0 && !blocked && held < DWELL) {
             g.fill(center - 21, y + 10, center + 21, y + 11, 0x80587493);
             g.fill(center - 21, y + 10, center - 21 + 42 * held / DWELL, y + 11, 0xfff8ebc7);
         }
