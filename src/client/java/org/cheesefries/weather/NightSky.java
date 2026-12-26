@@ -54,7 +54,11 @@ final class NightSky {
 
     // One brief event across the entire sky in each jittered 56 second window.
     static final int WINDOW = 1120;
-    record Meteor(float yaw, float altitude, float roll, float travel, float intensity) {}
+    record Meteor(float yaw, float altitude, float roll, float travel, float intensity) {
+        Matrix4f orient(Matrix4f view) {
+            return view.rotateY(yaw).rotateX(-altitude).rotateZ(roll).rotateY(travel);
+        }
+    }
 
     static Meteor meteor(double tick) {
         long window = (long) Math.floor(tick / WINDOW);

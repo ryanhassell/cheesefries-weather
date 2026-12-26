@@ -1,5 +1,6 @@
 {
   "weather.constellations.seek": "Sweep the night sky",
+  "weather.constellations.meteor": "Shooting star",
   "weather.constellations.hold": "Hold steady",
   "weather.constellations.new": "Discovered  ·  %1$s / %2$s  ·  /stargaze",
   "weather.constellations.session": "This session only  ·  %1$s / %2$s",

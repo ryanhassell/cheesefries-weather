@@ -1,8 +1,10 @@
-# Cheesefries’ Weather & Effects 0.1.85
+# Cheesefries’ Weather & Effects 0.1.87
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 Explore the Overworld after dark to see a faint band of stars and dust across the sky. Rain dims the stars. On clear nights, watch for a shooting star anywhere in the sky. At normal game speed, one appears at a varying time in each 56-second window and lasts 0.55 to 0.85 seconds.
+
+When a shooting star crosses the center of your telescope on a clear Overworld night, the eyepiece briefly shows its compass direction and elevation. This works with a handheld or mounted telescope. Constellation sightings and active directions take priority.
 
 ## Finding constellations
 
@@ -40,16 +42,16 @@ During a tropical cyclone, look for nearby boats rocking on exposed water as the
 
 ## Install
 
-Install this client extension with Core 0.14.85 and World Generator 0.15.85. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.87 and World Generator 0.15.87. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.85.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.87.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.85 and Mobs 0.62.85 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.87 and Mobs 0.62.87 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.85 · World Generator 0.15.85 · Biomes 0.6.85 · Mobs 0.62.85 · Weather & Effects 0.1.85
+Core 0.14.87 · World Generator 0.15.87 · Biomes 0.6.87 · Mobs 0.62.87 · Weather & Effects 0.1.87

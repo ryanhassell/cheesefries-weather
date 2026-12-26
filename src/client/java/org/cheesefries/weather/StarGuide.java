@@ -51,7 +51,11 @@ final class StarGuide {
     static Aim aim(int index, long frame, boolean hidden, float yaw, float pitch) {
         // Only an unfocused, dark telescope frame can borrow the journal's two lines.
         if (hidden || (int) frame != -1) return null;
-        return project(index, Float.intBitsToFloat((int) (frame >>> 32)), yaw, pitch);
+        return project(index, angle(frame), yaw, pitch);
+    }
+
+    static float angle(long frame) {
+        return Float.intBitsToFloat((int) (frame >>> 32));
     }
 
     // A clear-sky reference for a known figure, never a forecast of local weather.
@@ -73,8 +77,11 @@ final class StarGuide {
         // Minecraft yaw is zero looking south, positive to the right. Pitch increases downward.
         double heading = Math.toDegrees(Math.atan2(y * s + z * c, x));
         double delta = Math.IEEEremainder(heading - yaw, 360);
-        int point = (int) Math.floor((heading + 202.5) / 45) % 8;
         return new Aim(index, (int) Math.round(delta), (int) Math.round(altitude + pitch),
-                (int) Math.round(altitude), POINTS[point]);
+                (int) Math.round(altitude), compass(heading));
+    }
+
+    static String compass(double heading) {
+        return POINTS[(int) Math.floor((heading + 202.5) / 45) % 8];
     }
 }

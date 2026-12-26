@@ -62,7 +62,13 @@ class BiomeEffectsTests {
     }
 
     @Test void animalSpawnPackPreservesAllVisuals() {
-        assertTrue(base.size() >= 69 && variants.size() >= 13);
+        // The Biomes jar includes 63 active entries and one old chunk palette key.
+        assertEquals(64, base.size());
+        assertTrue(base.containsKey("fairy_chimneys"));
+        assertEquals(14, variants.size());
+        assertTrue(base.keySet().containsAll(variants.keySet()));
+        for (String river : List.of("blackwater_river", "clear_river", "meltwater_river", "muddy_river", "tufa_river"))
+            assertFalse(base.containsKey(river), river);
         variants.forEach((name, visual) -> assertEquals(base.get(name), visual, name));
     }
 
@@ -93,12 +99,13 @@ class BiomeEffectsTests {
         base.forEach((name, visual) -> assertTrue(visual.has("water_color"), name));
         for (String name : List.of("tower_karst", "drowned_tower_karst", "tepui_summit", "tepui_wall", "tepui_talus", "salar"))
             assertTrue(base.get(name).has(VISUAL + "water_fog_color"), name);
-        for (String name : List.of("blackwater_river", "glacial_flour_lakes", "meltwater_river", "muddy_river", "peat_bog")) {
+        Map.of("glacial_flour_lakes", 0.30, "peat_bog", 0.55).forEach((name, factor) -> {
+            assertNotNull(base.get(name), name);
             var distance = base.get(name).getAsJsonObject(VISUAL + "water_fog_end_distance");
+            assertNotNull(distance, name);
             assertEquals("multiply", distance.get("modifier").getAsString(), name);
-            double factor = distance.get("argument").getAsDouble();
-            assertTrue(factor > 0 && factor < 1, name);
-        }
+            assertEquals(factor, distance.get("argument").getAsDouble(), 1e-6, name);
+        });
     }
 
     @Test void ambientParticlesResolveWithNonzeroProbabilities() {

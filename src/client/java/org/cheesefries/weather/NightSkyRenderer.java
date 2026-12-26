@@ -30,6 +30,7 @@ public final class NightSkyRenderer implements AutoCloseable {
     private static final RenderStateDataKey<Double> TIME = RenderStateDataKey.create();
 
     private static final RenderStateDataKey<Boolean> SCOPED = RenderStateDataKey.create();
+    private static final RenderStateDataKey<Float> LENS = RenderStateDataKey.create();
     private static final Identifier TELESCOPE = Identifier.fromNamespaceAndPath("realistic_worldgen", "telescope");
 
     private static final class Pipeline {
@@ -50,7 +51,7 @@ public final class NightSkyRenderer implements AutoCloseable {
     private GpuBuffer mesh;
     private boolean failed;
     private double tick;
-    private float clear, starAngle, observedAngle;
+    private float lens, clear, starAngle, observedAngle;
     private boolean scoped;
     private int observed = -1;
 
@@ -66,6 +67,11 @@ public final class NightSkyRenderer implements AutoCloseable {
                     && (player.getUseItem().isEmpty() && player.getMainHandItem().isEmpty()
                         || TELESCOPE.equals(BuiltInRegistries.ITEM.getKey(player.getUseItem().getItem())));
             state.setData(SCOPED, looking);
+            if (looking && OPTIONS.shootingStars()) {
+                var window = client.getWindow();
+                state.setData(LENS, client.gui.hud.isHidden() ? 0f : MeteorWatch.radius(
+                        client.gameRenderer.mainCamera().getFov(), window.getWidth(), window.getHeight()));
+            }
         }
     }
 
@@ -86,6 +92,7 @@ public final class NightSkyRenderer implements AutoCloseable {
         tick = mesh == null ? Double.NaN : state.getDataOrDefault(TIME, Double.NaN);
         clear = state.rainBrightness;
         scoped = mesh != null && state.getDataOrDefault(SCOPED, false);
+        lens = scoped && OPTIONS.shootingStars() ? state.getDataOrDefault(LENS, 0f) : 0;
         observed = -1;
         starAngle = state.starAngle;
         observedAngle = Float.NaN;
@@ -123,9 +130,10 @@ public final class NightSkyRenderer implements AutoCloseable {
         var streak = OPTIONS.shootingStars() ? NightSky.meteor(tick) : null;
         if (streak != null) {
             // The local horizon, unlike the star pattern, doesn't travel with sidereal time.
-            Matrix4f transform = RenderSystem.getModelViewMatrixCopy().rotateY(streak.yaw())
-                    .rotateX(-streak.altitude()).rotateZ(streak.roll()).rotateY(streak.travel());
+            Matrix4f transform = streak.orient(RenderSystem.getModelViewMatrixCopy());
             drawRange(pass, transform, light * streak.intensity(), NightSky.SKY, NightSky.METEOR);
+            if (lens > 0 && observed < 0)
+                ConstellationJournal.meteors.offer(MeteorWatch.project(tick, streak, transform, lens, light, clear));
         }
         return true;
     }

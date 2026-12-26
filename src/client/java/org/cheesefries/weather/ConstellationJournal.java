@@ -16,8 +16,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.HitResult;
+import org.realisticworldgen.client.AtmosphereView;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +39,9 @@ final class ConstellationJournal {
     private static final Identifier TELESCOPE = Identifier.fromNamespaceAndPath("realistic_worldgen", "telescope");
     private static final int DWELL = 14, NO_FRAME = -2;
     private static final AtomicLong sighting = new AtomicLong(NO_FRAME);
+    static final MeteorWatch meteors = new MeteorWatch();
+    private static Component meteor;
+    private static int meteorTicks;
     private static final StarGuide guide = new StarGuide();
     private static final String GUIDE = "weather.constellations.guide.";
     private static Component guideName, guideSteps;
@@ -119,11 +125,14 @@ final class ConstellationJournal {
     }
 
     private static void resetWorld() {
+        meteors.reset(true);
         guide.clear();
         resetFocus();
     }
 
     private static void resetFocus() {
+        meteors.reset(false);
+        meteorTicks = 0;
         sighting.set(NO_FRAME);
         open = false;
         lastAim = null;
@@ -149,6 +158,8 @@ final class ConstellationJournal {
             resetFocus();
             return;
         }
+        // Expire in client ticks, even when several ticks share a sky frame.
+        if (meteorTicks > 0) meteorTicks--;
         long frame = sighting.getAndSet(NO_FRAME);
         int next = (int) frame;
         // Low frame rates can leave a tick without a new sky pass. Never count stale sightings.
@@ -167,6 +178,7 @@ final class ConstellationJournal {
             target = next;
             held = announce = 0;
         }
+        updateMeteor(mc, open && next < 0 && requested < 0 && Float.isFinite(StarGuide.angle(frame)));
         if (!open) return;
         if (!loaded) load(mc);
         if (announce > 0) announce--;
@@ -179,6 +191,29 @@ final class ConstellationJournal {
             announce = 60;
             save(id);
         }
+    }
+
+    private static void updateMeteor(Minecraft mc, boolean idle) {
+        var hit = meteors.poll(mc.level.getGameTime());
+        if (!idle || mc.gui.hud.isHidden()) {
+            meteorTicks = 0;
+            return;
+        }
+        if (hit == null) return;
+        // Check the existing camera sample and a single sight line only on a new crossing.
+        var sky = AtmosphereView.player();
+        if (!sky.ready()) return;
+        var p = sky.camera();
+        if (!MeteorWatch.clearSky(p.cloudLow(), p.cloudMid(), p.cloudHigh(),
+                p.cloudConvective(), p.fogDensity())) return;
+        var from = mc.gameRenderer.mainCamera().position();
+        var to = from.add(128 * hit.x(), 128 * hit.y(), 128 * hit.z());
+        if (mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL,
+                ClipContext.Fluid.ANY, mc.player)).getType() != HitResult.Type.MISS) return;
+        meteor = Component.translatable(GUIDE + "bearing", Component.translatable("weather.constellations.meteor"),
+                hit.direction(), hit.elevation());
+        meteorTicks = 40;
+        mc.getNarrator().saySystemQueued(meteor);
     }
 
     private static void load(Minecraft mc) {
@@ -255,7 +290,8 @@ final class ConstellationJournal {
             g.text(mc.font, guideSteps, center - mc.font.width(guideSteps) / 2, y + 13, 0xffb6cbdf, true);
             return;
         }
-        var title = target < 0 ? Component.translatable("weather.constellations.seek")
+        var title = meteorTicks > 0 && !mc.gui.hud.isHidden() ? meteor
+                : target < 0 ? Component.translatable("weather.constellations.seek")
                 : held < DWELL ? Component.translatable("weather.constellations.hold")
                 : Component.literal(Constellations.ALL.get(target).name());
         var count = Component.translatable(announce > 0 ? (journal == null
