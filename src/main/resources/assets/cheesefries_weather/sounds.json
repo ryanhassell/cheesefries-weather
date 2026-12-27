@@ -1,0 +1,8 @@
+{
+  "hail.metal_roof": {
+    "subtitle": "subtitles.cheesefries_weather.hail.metal_roof",
+    "sounds": [
+      { "name": "realistic_worldgen:weather.hail.tink", "type": "event" }
+    ]
+  }
+}

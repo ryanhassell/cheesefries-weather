@@ -1,5 +1,21 @@
 # Weather & Effects · 26.4.1
 
+## Distant clouds and travel
+
+Look toward a thick Soft cloud at the horizon. Move the camera sideways and check that the far side thins out before the draw limit. Switch to Puffy and cross a chunk boundary at low Cloud Distance. Pause on either side to check for gaps. Turn clouds off and on again, then restore your settings.
+
+## Scheelite bearing
+
+Craft an anemometer using scheelite for the bearing. Compare its held reading and placed redstone output with an anemometer made with ruby or sapphire at the same spot in the same weather.
+
+## Storm approach
+
+Read the anemometer as a storm approaches, passes over you and retreats. A storm on course to reach you can add “Storm nearing” to the reading. Watch the instrument’s redstone strength to check that the message leaves it unchanged. Compare a geothermal bank to a nearby ordinary lake in winter.
+
+## Quick weather checks
+
+Use an anemometer in freezing rain and check the instrument’s reading. The wind direction and redstone signal should stay consistent with the same wind in ordinary rain. Stand on a frozen lake and try `/season query` for a local ice reading.
+
 ## Clouds at short range
 
 Set Cloud Distance to 2, turn clouds on and find a bank of cloud cover. Travel across several chunks beneath the bank. Check both directions at a tile edge. The edge should move with you. Watch for a missing band that pops back into view after another few steps. Restore your usual distance afterward.
