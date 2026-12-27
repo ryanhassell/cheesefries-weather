@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.99
+# Cheesefries’ Weather & Effects 0.1.100
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,13 +6,15 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-With World Generator 0.15.99, hover over a nearby surveyed area on the Globe to see when rain mixes with sleet. The Globe keeps a local freezing rain reading while the radar catches up, and regional weather stays visible along the coast. Your settings carry over.
+With World Generator 0.15.100, the Globe identifies heavy local rain and the wall barometer checks your position during a moving storm. At short Cloud Distance settings, the cloud renderer checks for gaps as you travel.
 
 ## Overview
 
 Explore the Overworld after dark to see a faint band of stars and dust across the sky. Rain dims the stars. On clear nights, watch for a shooting star anywhere in the sky. At normal game speed, one appears at a varying time in each 56-second window and lasts 0.55 to 0.85 seconds.
 
 When a shooting star crosses the center of your telescope on a clear Overworld night, the eyepiece briefly shows its compass direction and elevation. This works with a handheld or mounted telescope. Constellation sightings and active directions take priority.
+
+[Reading a storm](#reading-a-storm) · Globe controls, hurricane tracks and local conditions
 
 ## Finding constellations
 
@@ -52,6 +54,18 @@ Watch where a salmon lands after a leap. If the river is moving, the ring follow
 
 During a tropical cyclone, look for nearby boats rocking on exposed water as the wind reaches gale strength. The motion is visual only. Steering and passenger movement stay the same.
 
+## Reading a storm
+
+Place a **Globe** from World Generator and use it to open the map. Press **T** to turn weather on if the symbols are hidden. Press **V** to switch between the globe and regional views. Scroll to zoom or press **R** to recenter. The pocket **Atlas** shares surveyed terrain and pins. Use the Globe for live weather.
+
+- **Hover the storm marker.** A hurricane can move east at 4 m/s while its peak winds reach 48 m/s. Use **Moves** to follow the track. **Peak wind** describes the strongest wind in the storm. Move the pointer off the marker to inspect a place.
+- **Compare the map with the shore.** The cloud percentage and rain colors cover an area. Even at close zoom a narrow downpour can be stronger than the map suggests. A nearby surveyed spot can also show local wind and what’s falling. Use those readings alongside what you see on the water.
+- **Watch for the second wall.** Natural hurricanes form on Medium and larger planets. A clear patch near the center can be the eye. The far wall may still be coming, and a separate **Band tornado** can appear over land well away from the eye.
+
+On a north-up map, hurricane winds usually turn counterclockwise in the north and clockwise in the south. In seasonal regions, summer in one hemisphere coincides with winter in the other. Near the equator, a spot can read **Tropical** or **Aseasonal** instead.
+
+At **20 ticks per second** with the normal weather clock, a storm cell that becomes a supercell typically lives **10–20 real minutes** from first growth. In one Medium example, it spent 16 minutes as a supercell and its core covered one spot for 12 minutes. Hurricanes can last much longer. A storm can move beyond your cloud view while it’s still active.
+
 ## Wind and thaw
 
 Watch an outdoor campfire during strong winds. Smoke leans downwind near the fire, while a solid wall upwind or a roof shelters the plume. On a dry thaw, the last layer of natural ice can leave a single drop on nearby grass or a fern. Both effects respect the Minimal particle setting.
@@ -78,16 +92,16 @@ Sleet now keeps falling as ice pellets while the weather clock catches up. Pelle
 
 ## Install
 
-Install this client extension with Core 0.14.99 and World Generator 0.15.99. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.100 and World Generator 0.15.100. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.99.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.100.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.99 and Mobs 0.62.99 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.100 and Mobs 0.62.100 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.99 · World Generator 0.15.99 · Biomes 0.6.99 · Mobs 0.62.99 · Weather & Effects 0.1.99
+Core 0.14.100 · World Generator 0.15.100 · Biomes 0.6.100 · Mobs 0.62.100 · Weather & Effects 0.1.100

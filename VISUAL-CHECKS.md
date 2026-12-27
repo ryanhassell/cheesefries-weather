@@ -1,5 +1,9 @@
 # Weather & Effects · 26.4.1
 
+## Clouds at short range
+
+Set Cloud Distance to 2, turn clouds on and find a bank of cloud cover. Travel across several chunks beneath the bank. Check both directions at a tile edge. The edge should move with you. Watch for a missing band that pops back into view after another few steps. Restore your usual distance afterward.
+
 ## Sleet during a clock correction
 
 In sustained sleet, face a dark hillside from open ground. Look for tiny, fast ice chips among any slower flakes. If the weather clock catches up while the local mix stays icy, check that new chips keep falling through the correction and recovery. Switch to Minimal and let existing chips settle. Return to All, then enter the Nether while chips are falling. Check for strays on arrival. Record the particle setting and a short moving view. Use video to check for a pause in the fall.
