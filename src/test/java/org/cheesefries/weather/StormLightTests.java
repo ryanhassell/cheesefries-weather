@@ -37,6 +37,65 @@ class StormLightTests {
         return f;
     }
 
+    private CloudFrameValues bank(int tick, float rain, float snow, float cover, int time) {
+        var eye = new AtmosphereNow.Player(rain, snow, 0, 0, 0, .10f, cover, cover, 0, 0, 0, 0, 0, .10f, 0, 0, 0, 0);
+        var now = new AtmosphereNow(true, 42, 1, tick, tick, 0, 1, 1, false, window, window, .5, 0,
+                eye, eye, List.of(), List.of());
+        return frame(light.palette(.10f, now, window.blockX(0), 96, 0), time, 0, 0);
+    }
+
+    @Test void lowOpticalDepthRainTamesGlareWithoutCrushingShadows() {
+        var rain = bank(0, .63f, 0, .86f, 1451);
+        light.clear();
+        var open = bank(0, .63f, 0, .30f, 1451);
+        assertTrue(rain.lightR < .6f * open.lightR);
+        assertTrue(rain.rimGain < .5f * open.rimGain);
+        assertTrue(rain.bottomR > .85f * open.bottomR);
+        assertEquals(open.inverseVisibility, rain.inverseVisibility);
+        assertEquals(open.hazeScaleHeight, rain.hazeScaleHeight);
+        assertEquals(open.whiteout, rain.whiteout);
+        assertEquals(open.flash, rain.flash);
+    }
+
+    @Test void onlyDaytimeLiquidRainUnderCoverBuildsTheCorrectionOncePerTick() {
+        for (int time : new int[]{1451, 18000}) {
+            light.clear();
+            var open = bank(0, .63f, 0, .30f, time);
+            assertEquals(open.lightR, bank(1, 0, .63f, .90f, time).lightR);
+            var first = bank(2, .63f, 0, .90f, time);
+            assertTrue(first.lightR >= open.lightR * .95f);
+            assertEquals(first.lightR, bank(2, .63f, 0, .90f, time).lightR);
+            if (time == 18000) assertEquals(open.lightR, first.lightR);
+            assertEquals(open.lightR, bank(3, .63f, 0, .30f, time).lightR);
+        }
+    }
+
+    @Test void healthyClockResumeKeepsRainGlareSuppressedOnlyAtTheSameSite() {
+        var eye = new AtmosphereNow.Player(.63f, 0, 0, 0, 0, .10f, .86f, .86f, 0, 0, 0, 0, 0, .10f, 0, 0, 0, 0);
+        var jump = new AtmosphereNow(true, 42, 2, 1, 1, 1, 1, 1, false, window, window, .5, 0,
+                eye, eye, List.of(), List.of());
+        var before = bank(0, .63f, 0, .86f, 1451);
+        var same = frame(light.palette(.10f, jump, window.blockX(0), 96, 0), 1451, 0, 0);
+        assertEquals(before.lightR, same.lightR);
+        var moved = frame(light.palette(.10f, jump, window.blockX(0), 196, 0), 1451, 0, 0);
+        assertTrue(moved.lightR > before.lightR);
+        light.clear();
+        var fresh = frame(light.palette(.10f, jump, window.blockX(0), 96, 0), 1451, 0, 0);
+        assertEquals(fresh.lightR, moved.lightR);
+
+        double edge = window.blockX(0) + 3.5 * window.cellWidth();
+        light.clear();
+        float last = 0;
+        for (int i = 0; i <= 3; i++) {
+            var now = new AtmosphereNow(true, 42, i == 0 ? 1 : 2, i, i, i == 0 ? 0 : 1.01 - i * .01,
+                    1, 1, i == 0, window, window, .5, 0, eye, eye, List.of(), List.of());
+            float d = light.palette(i == 2 ? 0 : .10f, now, edge + (i == 2 ? .1 : -.1), 96, 0);
+            float key = frame(d, 1451, 0, 0).lightR;
+            if (i > 0) assertEquals(last, key);
+            last = key;
+        }
+    }
+
     private static int face(CloudFrameValues f, int direction, double density) {
         int packed = PackedFace.word1(direction, false, 13, FaceLightTerms.pack(density, .7, .2));
         return f.litRgb(packed, 100, 200, 400) >> 8 & 255;
