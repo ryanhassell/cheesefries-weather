@@ -1,10 +1,14 @@
-# Cheesefries’ Weather & Effects 0.1.107
+# Cheesefries’ Weather & Effects 0.1.108
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 [Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
 
 ## What’s new
+
+Pair this client extension with World Generator 0.15.108. World Generator contains the fixes for cloud uploads, tornado debris after resource reloads, and repeated hail sounds when game time is frozen. This extension remains client-only.
+
+## Earlier changes in r123
 
 Pair this client extension with the matching World Generator. River particles follow surface drops, ice checks recent weather, and tornado debris waits for the funnel after a gap in weather updates. The renderer changes are in World Generator.
 
@@ -96,16 +100,16 @@ Sleet now keeps falling as ice pellets while the weather clock catches up. Pelle
 
 ## Install
 
-Install this client extension with Core 0.14.107 and World Generator 0.15.107. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.108 and World Generator 0.15.108. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.107.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.108.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.107 and Mobs 0.62.107 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.108 and Mobs 0.62.108 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.107 · World Generator 0.15.107 · Biomes 0.6.107 · Mobs 0.62.107 · Weather & Effects 0.1.107
+Core 0.14.108 · World Generator 0.15.108 · Biomes 0.6.108 · Mobs 0.62.108 · Weather & Effects 0.1.108
