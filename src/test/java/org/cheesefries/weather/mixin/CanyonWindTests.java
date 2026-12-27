@@ -7,6 +7,7 @@ import org.realisticworldgen.client.Air;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CanyonWindTests {
+    private static final String CREAK = "ambient.kelp_forest.creak";
     private static final String GRIT = "ambient.slot_canyon.grain";
 
     private static float call(Air.State s, String id, float gain) throws Exception {
@@ -52,5 +53,29 @@ class CanyonWindTests {
         assertEquals(.75F, call(s, "ambient.salar.crack", .75F));
         s.localWeather = false;
         assertEquals(.4F, call(s, GRIT, .4F));
+    }
+
+    @Test void submergedKelpRespondsToSurgeBeyondTheLegacyCeiling() throws Exception {
+        var s = new Air.State();
+        s.localWeather = s.underwater = true;
+        double[] metresPerSecond = {0, 1.75, 4, 12, 24, 28, 40};
+        float[] expected = {.48F, .515F, .56F, .72F, .96F, 1.04F, 1.04F};
+        for (int i = 0; i < metresPerSecond.length; i++) {
+            s.wind = metresPerSecond[i] / 20;
+            float supplied = .8F * (float) Math.clamp(.6 + s.wind / .075 * .6, .6, 1.3);
+            assertEquals(expected[i], call(s, CREAK, supplied), 1e-6F);
+            assertEquals(.15F, call(s, CREAK, .15F));
+        }
+    }
+
+    @Test void kelpPreservesLegacyWindAndNeighbouringUnderwaterVoices() throws Exception {
+        var s = new Air.State();
+        s.underwater = true;
+        s.wind = .075;
+        assertEquals(.96F, call(s, CREAK, .96F));
+        s.localWeather = true;
+        assertEquals(.85F, call(s, "ambient.hydrothermal_vents.boom", .85F));
+        s.wind = Double.NaN;
+        assertEquals(0, call(s, CREAK, Float.NaN));
     }
 }

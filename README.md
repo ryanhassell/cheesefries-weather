@@ -1,4 +1,4 @@
-# Cheesefries’ Weather & Effects 0.1.104
+# Cheesefries’ Weather & Effects 0.1.105
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
@@ -6,7 +6,7 @@ For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.17
 
 ## What’s new
 
-Listen for the soft tap of hail under a metal roof. Snow cover muffles it, and the Weather volume slider controls it. With World Generator 0.15.104, scheelite can replace a ruby or sapphire as an anemometer bearing.
+Underwater kelp creaks build more gradually with the wind. Pair with World Generator 0.15.105 for a shared snowfall threshold between the ground and the sky. The Weather & Effects extension belongs on the client only.
 
 ## Overview
 
@@ -92,16 +92,16 @@ Sleet now keeps falling as ice pellets while the weather clock catches up. Pelle
 
 ## Install
 
-Install this client extension with Core 0.14.104 and World Generator 0.15.104. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.105 and World Generator 0.15.105. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.104.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.105.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.104 and Mobs 0.62.104 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.105 and Mobs 0.62.105 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.104 · World Generator 0.15.104 · Biomes 0.6.104 · Mobs 0.62.104 · Weather & Effects 0.1.104
+Core 0.14.105 · World Generator 0.15.105 · Biomes 0.6.105 · Mobs 0.62.105 · Weather & Effects 0.1.105
