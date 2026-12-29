@@ -6,6 +6,7 @@ import org.realisticworldgen.client.clouds.CloudStyleRouter;
 import org.realisticworldgen.client.clouds.HazeModel;
 import org.realisticworldgen.client.clouds.gpu.CloudFrameValues;
 import org.realisticworldgen.planet.atmosphere.AtmosphereNow;
+import org.realisticworldgen.planet.atmosphere.AtmosphereTimeline;
 
 /** Keep one missing window from relighting every cloud face in the same frame. */
 public final class CloudFlightLight {
@@ -76,12 +77,17 @@ public final class CloudFlightLight {
         }
         long dt = now.gameTime() - tick;
         double dx = eyeX - x, dy = eyeY - y, dz = eyeZ - z;
-        boolean nearby = source == now.sourceId() && dt >= 0 && dt <= 1
+        boolean nearby = source == now.sourceId() && dt >= 0
                 && dx * dx + dy * dy + dz * dz <= 64 * 64;
         // A healthy clock resume resets the generation while the camera still shows
         // the held weather. Preserve only rain confirmed at both ends of that blend.
-        float heldRain = nearby && tracked && now.jumpBlend() > 0 ? Math.min(localRain, shownWet) : 0;
-        if (!nearby || generation != now.generation()) clear();
+        // prepare runs per render. A skipped frame during the clock blend must not
+        // restart the glare correction. Bridge only from a covered sample within
+        // one blend and at most one resume. The current shaft still caps the result.
+        boolean continuous = dt <= 1 || (covered && dt <= AtmosphereTimeline.BLEND_TICKS
+                && (generation == now.generation() || generation + 1 == now.generation()));
+        float heldRain = nearby && tracked && now.jumpBlend() > 0 && continuous ? Math.min(localRain, shownWet) : 0;
+        if (!nearby || dt > 1 || generation != now.generation()) clear();
 
         boolean local = SkyTravel.covered(now, eyeX, eyeZ);
         // Only a trusted, local observation can seed the history. A distant

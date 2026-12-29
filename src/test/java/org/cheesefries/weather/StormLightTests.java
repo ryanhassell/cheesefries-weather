@@ -96,6 +96,39 @@ class StormLightTests {
         }
     }
 
+    private CloudFrameValues recovering(int tick, long generation, double height, float rain, float cover, double blend) {
+        var eye = new AtmosphereNow.Player(rain, 0, 0, 0, 0, .10f, cover, cover, 0, 0, 0, 0, 0, .10f, 0, 0, 0, 0);
+        var now = new AtmosphereNow(true, 42, generation, tick, tick, blend, 1, 1, false, window, window, .5, 0,
+                eye, eye, List.of(), List.of());
+        return frame(light.palette(.10f, now, window.blockX(0), height, 0), 1451, 0, 0);
+    }
+
+    @Test void missingARenderAtOrDuringResumeDoesNotRelightTheWetBank() {
+        var steady = bank(0, .63f, 0, .86f, 1451);
+        for (int tick : new int[]{2, 2, 5, 9}) {
+            var gap = recovering(tick, 2, 96, .63f, .86f, 1 - (tick - 2) / 100.0);
+            assertEquals(steady.lightR, gap.lightR);
+            assertEquals(steady.rimGain, gap.rimGain);
+            assertEquals(steady.inverseVisibility, gap.inverseVisibility);
+        }
+    }
+
+    private void assertFresh(int tick, long generation, double y, float rain, float cover) {
+        light.clear();
+        bank(0, .63f, 0, .86f, 1451);
+        var gap = recovering(tick, generation, y, rain, cover, 1);
+        light.clear();
+        assertEquals(recovering(tick, generation, y, rain, cover, 1).lightR, gap.lightR);
+    }
+
+    @Test void skippedFramesCannotCarryRainPastAResetOrIntoAnOpenShaft() {
+        assertFresh(101, 2, 96, .63f, .86f);
+        assertFresh(2, 3, 96, .63f, .86f);
+        assertFresh(2, 2, 161, .63f, .86f);
+        assertFresh(2, 2, 96, 0, .86f);
+        assertFresh(2, 2, 96, .63f, .30f);
+    }
+
     private static int face(CloudFrameValues f, int direction, double density) {
         int packed = PackedFace.word1(direction, false, 13, FaceLightTerms.pack(density, .7, .2));
         return f.litRgb(packed, 100, 200, 400) >> 8 & 255;
