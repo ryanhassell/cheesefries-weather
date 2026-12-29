@@ -69,6 +69,8 @@ class ParticleAssetsTests {
         assertTrue(ids.contains("rapid_spray"));
         for (int frame = 0; frame < 4; frame++)
             assertTrue(textures.contains("/assets/realistic_worldgen/textures/particle/rapid_spray_" + frame + ".png"));
-        assertEquals(47, ids.size(), "review changes to the preview effect register");
+        assertTrue(ids.contains("garnet_wash"));
+        assertTrue(textures.contains("/assets/realistic_worldgen/textures/particle/garnet_sand_a.png"));
+        assertEquals(48, ids.size(), "review changes to the preview effect register");
     }
 }
