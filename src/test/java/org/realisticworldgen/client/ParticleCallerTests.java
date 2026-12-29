@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.realisticworldgen.fabric.QuicksilverDropFall;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -93,8 +94,10 @@ class ParticleCallerTests {
         item.baseY = 400;
         item.reach = item.alpha = 1;
         scene.vortices.add(item);
+        var providers = new ArrayList<int[]>();
         scene.acceptDebris = () -> {
             assertTrue(ctx.life > 20);
+            providers.add(ctx.counter);
             ctx.counter[0]++;
         };
         scene.detail = ParticleStatus.ALL;
@@ -112,8 +115,17 @@ class ParticleCallerTests {
         for (var detail : List.of(ParticleStatus.MINIMAL, ParticleStatus.DECREASED, ParticleStatus.ALL)) {
             item.id = ++id;
             scene.detail = detail;
+            // A clock rewind between vortices does not retire particles already in the air.
+            int previous = providers.size();
             for (scene.tick = 0; scene.tick < 20; scene.tick++) tick.invoke(null, (Object) null);
-            int count = (int) live.invoke(null);
+            int count = providers.size() - previous;
+            assertEquals(providers.size(), live.invoke(null), "all accepted particles remain charged");
+            if (count > 0) {
+                int[] owner = providers.get(previous);
+                assertEquals(count, owner[0], "per-vortex count");
+                if (previous > 0) assertNotSame(providers.get(0), owner);
+                for (int i = previous; i < providers.size(); i++) assertSame(owner, providers.get(i));
+            }
             if (detail == ParticleStatus.MINIMAL) assertEquals(0, count);
             else {
                 int target = detail == ParticleStatus.ALL ? 200 : 80;
@@ -123,13 +135,19 @@ class ParticleCallerTests {
             }
         }
         int airborne = (int) live.invoke(null);
-        int[] provider = ctx.counter;
+        // Rewind with the same funnel still active. Its original cap must still apply.
+        scene.tick = 4;
+        tick.invoke(null, (Object) null);
+        scene.tick++;
+        tick.invoke(null, (Object) null);
+        assertEquals(airborne, providers.size(), "no second burst after a clock correction");
+        scene.tick++;
         scene.vortices.clear();
         tick.invoke(null, (Object) null);
         System.out.printf("Tornado counters immediately after feed empties: %d%n", live.invoke(null));
         EffectProbe.check(withinBudget, "near-eye debris exceeds the requested EF0 target");
         assertEquals(airborne, live.invoke(null), "airborne debris still counts after feed loss");
-        provider[0] -= airborne; // Every simulated provider removes its particle.
+        for (int[] provider : providers) assertTrue(--provider[0] >= 0, "release each piece once");
         scene.tick++;
         tick.invoke(null, (Object) null);
         assertEquals(0, live.invoke(null), "all debris retired");
