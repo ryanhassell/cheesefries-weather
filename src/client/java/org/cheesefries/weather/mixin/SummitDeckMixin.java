@@ -20,35 +20,47 @@ abstract class SummitDeckMixin {
     @Shadow @Final private CloudMap map;
     @Shadow public abstract boolean tileDirty(long tileId);
     @Shadow public abstract void markDirty(long tileId);
-    @Unique private volatile SummitClearance cheesefries$summit = new SummitClearance();
+    @Unique private volatile SummitClearance cheesefries$summit;
+
+    // Only the cloud worker builds decks. A reset runs between builds and can
+    // also be the last call on a retiring renderer. Allocate only on use.
+    @Unique
+    private SummitClearance cheesefries$survey() {
+        var survey = cheesefries$summit;
+        if (survey == null) {
+            survey = new SummitClearance();
+            cheesefries$summit = survey;
+        }
+        return survey;
+    }
 
     @Inject(method = "mapForget", at = @At("HEAD"))
     private void cheesefries$forget(CallbackInfo ci) {
-        cheesefries$summit = new SummitClearance();
+        cheesefries$summit = null;
     }
 
     @Inject(method = "runMap", at = @At("RETURN"))
     private void cheesefries$terrain(SceneSnapshot scene, CallbackInfo ci) {
         for (var key : scene.tiles()) {
             long id = SkyTileGrid.id(key);
-            if (!tileDirty(id) && cheesefries$summit.changed(scene, key, map)) markDirty(id);
+            if (!tileDirty(id) && cheesefries$survey().changed(scene, key, map)) markDirty(id);
         }
     }
 
     @Inject(method = "prime", at = @At("RETURN"))
     private void cheesefries$prepare(SceneSnapshot scene, SkyTileGrid.TileKey key, CallbackInfo ci) {
-        cheesefries$summit.prepare(scene, key);
+        cheesefries$survey().prepare(scene, key);
     }
 
     @ModifyExpressionValue(method = "mapDeck", at = @At(value = "INVOKE", target =
             "Lorg/realisticworldgen/client/clouds/map/TileMapView;wordsCopy()[I"), require = 2, allow = 2)
     private int[] cheesefries$clearance(int[] words, @Local(argsOnly = true) SkyTileGrid.TileKey key) {
-        return cheesefries$summit.adjust(key, words, map);
+        return cheesefries$survey().adjust(key, words, map);
     }
 
     @ModifyExpressionValue(method = "deckCells", at = @At(value = "INVOKE", target =
             "Lorg/realisticworldgen/client/clouds/map/TileMapView;wordsCopy()[I"), require = 1, allow = 1)
     private int[] cheesefries$puffyClearance(int[] words, @Local(argsOnly = true) SkyTileGrid.TileKey key) {
-        return cheesefries$summit.adjust(key, words, map, true);
+        return cheesefries$survey().adjust(key, words, map, true);
     }
 }
