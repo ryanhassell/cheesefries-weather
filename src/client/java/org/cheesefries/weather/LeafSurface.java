@@ -58,6 +58,24 @@ public final class LeafSurface {
         return y0 + (y - y0) * t;
     }
 
+    // A crown leaf travels less than one block per axis. Crossing both faces in a
+    // tick can put one other column between the already checked endpoints.
+    public static boolean blockedBetween(ClientLevel level, double x0, double y0, double z0,
+                                         double x, double y, double z) {
+        double tx = exitFraction(x0, x), tz = exitFraction(z0, z);
+        if (Math.abs(tx - tz) <= 1e-9) return false; // Exact corner, no intervening column.
+        double mx = tx < tz ? x : x0, mz = tz < tx ? z : z0;
+        // Only at a chunk corner can this be a third chunk.
+        if (SectionPos.blockToSectionCoord(x0) != SectionPos.blockToSectionCoord(x)
+                && SectionPos.blockToSectionCoord(z0) != SectionPos.blockToSectionCoord(z)
+                && !loaded(level, mx, mz)) return true;
+        // The leaf descends throughout the step. Check its lowest point in this
+        // column, including contact exactly at the top of a full snow layer.
+        double exit = y0 + (y - y0) * Math.max(tx, tz);
+        var pos = BlockPos.containing(mx, Math.nextDown(exit), mz);
+        return exit <= stopHeight(level.getBlockState(pos), level, pos);
+    }
+
     private static double exitFraction(double from, double to) {
         double cell = Math.floor(from);
         if (to >= cell + 1) return (cell + 1 - from) / (to - from);

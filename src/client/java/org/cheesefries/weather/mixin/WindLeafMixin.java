@@ -97,6 +97,7 @@ abstract class WindLeafMixin extends SingleQuadParticle implements WindLeaf {
             }
         }
         cheesefries$surface = LeafSurface.stopHeight(level.getBlockState(pos), level, pos);
-        if (y <= cheesefries$surface) remove();
+        if (y <= cheesefries$surface || (Math.floor(xo) != pos.getX() && Math.floor(zo) != pos.getZ()
+                && LeafSurface.blockedBetween(level, xo, yo, zo, x, y, z))) remove();
     }
 }

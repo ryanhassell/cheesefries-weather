@@ -407,6 +407,62 @@ class WindLeafCollisionTests {
         assertEquals(72, passed);
     }
 
+    @Test void diagonalGustTouchesOnlyTheBankBetweenItsTwoDryEndpoints() throws Exception {
+        int missed = 0, falseHits = 0;
+        for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1})
+        for (boolean xFirst : new boolean[]{true, false}) for (int seam : new int[]{-16, 3, 16})
+        for (int layers : new int[]{-1, 0, 1, 5, 8}) for (double contact : new double[]{.5, .9}) {
+            client.wind(sx * .6, sz * .6, 0);
+            double phase = Math.atan2(sz, sx);
+            var path = client.flight(phase);
+            double x = seam, z = seam, y = layers < 0 ? 1 : layers == 0 ? .875 : layers / 8.;
+            // Tick 12 crosses one side at .25 and the other at .75.
+            for (int i = 1; i <= 12; i++) {
+                path.step();
+                x -= path.vx() * (i < 12 ? 1 : xFirst ? .25 : .75);
+                z -= path.vz() * (i < 12 ? 1 : xFirst ? .75 : .25);
+                y -= path.vy() * (i < 12 ? 1 : contact);
+            }
+            int bx = seam + (xFirst == (sx > 0) ? 0 : -1);
+            int bz = seam + (xFirst == (sz > 0) ? -1 : 0);
+            var bank = layers == 0 ? ParticleScene.WATER : new ParticleScene.Cell(false, false, MapColor.SNOW, 0, layers);
+            try (var scene = new ParticleScene()) {
+                scene.sample = p -> p.getX() == bx && p.getY() == 0 && p.getZ() == bz ? bank : ParticleScene.AIR;
+                var leaf = (Leaf) type.getDeclaredConstructors()[0].newInstance(null, x, y, z, null);
+                client.carry(leaf, phase);
+                for (int i = 0; i < 12; i++) {
+                    assertTrue(leaf.isAlive());
+                    tick(leaf);
+                }
+                if (contact < .75 && leaf.isAlive()) missed++;
+                if (contact > .75 && !leaf.isAlive()) falseHits++;
+            }
+        }
+        System.out.printf("Diagonal bank misses %d, false contacts %d%n", missed, falseHits);
+        assertEquals(0, missed);
+        assertEquals(0, falseHits);
+    }
+
+    @Test void crossingTwoChunkFacesNeverReadsAnUnloadedSideOrClipsAnExactCorner() throws Exception {
+        client.wind(.6, .6, 0);
+        var path = client.flight(Math.PI / 4);
+        path.step();
+        for (double first : new double[]{.25, .75}) try (var scene = new ParticleScene()) {
+            scene.loaded = (cx, cz) -> cx == cz;
+            scene.sample = p -> {
+                assertEquals(p.getX() >> 4, p.getZ() >> 4);
+                return ParticleScene.AIR;
+            };
+            var leaf = (Leaf) type.getDeclaredConstructors()[0].newInstance(null,
+                    -first * path.vx(), .5, -.75 * path.vz(), null);
+            client.carry(leaf, Math.PI / 4);
+            tick(leaf);
+            assertEquals(first == .75, leaf.isAlive());
+            assertEquals(1, scene.reads.size());
+            assertEquals(first == .75 ? 2 : 3, scene.chunkChecks);
+        }
+    }
+
     @Test void aChangedBankIsCheckedAgainBeforeTrustingTheOldSurface() throws Exception {
         client.wind(.9, .9, 0);
         double phase = Math.PI / 4;
@@ -430,7 +486,9 @@ class WindLeafCollisionTests {
                         ? ParticleScene.WATER : ParticleScene.AIR;
                 tick(leaf);
                 assertEquals((drained || hit > .5) && !wet, leaf.isAlive());
-                assertEquals(drained && hit < .5 ? 3 : 2, scene.reads.size());
+                // Only a flight that survived both endpoints checks the intervening column.
+                int endpoints = drained && hit < .5 ? 3 : 2;
+                assertEquals(endpoints + (leaf.isAlive() ? 1 : 0), scene.reads.size());
             }
         }
     }
