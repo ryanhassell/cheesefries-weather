@@ -1,10 +1,14 @@
-# Cheesefries’ Weather & Effects 0.1.129
+# Cheesefries’ Weather & Effects 0.1.130
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 [Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
 
 ## What’s new
+
+Turning Puffy clouds off and back on can now recover a missed tile update. The paired Core also fixes valley rain lingering on snowy ridges and mountain snow lingering in warmer valleys.
+
+## Earlier changes in r145
 
 Puffy clouds use a faster tile lookup in the paired World Generator. Switching levels clears old rain fronts. A delayed blizzard can no longer add powder on chunk arrival using an outdated storm frame.
 
@@ -184,16 +188,16 @@ Sleet now keeps falling as ice pellets while the weather clock catches up. Pelle
 
 ## Install
 
-Install this client extension with Core 0.14.129 and World Generator 0.15.129. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.130 and World Generator 0.15.130. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.129.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.130.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.129 and Mobs 0.62.129 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.130 and Mobs 0.62.130 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.129 · World Generator 0.15.129 · Biomes 0.6.129 · Mobs 0.62.129 · Weather & Effects 0.1.129
+Core 0.14.130 · World Generator 0.15.130 · Biomes 0.6.130 · Mobs 0.62.130 · Weather & Effects 0.1.130
