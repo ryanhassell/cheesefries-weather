@@ -1,10 +1,14 @@
-# Cheesefries’ Weather & Effects 0.1.139
+# Cheesefries’ Weather & Effects 0.1.140
 
 For Minecraft Java **26.4.1**, Java 25, Fabric Loader 0.20.1 and Fabric API 0.170.0+26.4.1.
 
 [Install](#install) · [Build from source](#build-from-source) · [Full modpack](https://github.com/ryanhassell/cheesefries-planet/releases/latest)
 
 ## What’s new
+
+Respawning clears the weather from the place you died. Old storms no longer leave fresh glaze on newly surveyed faces. Removing a leaf or blocking the gap beneath it stops new drips and their sounds.
+
+## Earlier changes in r155
 
 After a short teleport, cloud cover and fog can now catch up to your new location without replaying a correction from the previous one. Use matching Core and World Generator builds.
 
@@ -224,16 +228,16 @@ Sleet now keeps falling as ice pellets while the weather clock catches up. Pelle
 
 ## Install
 
-Install this client extension with Core 0.14.139 and World Generator 0.15.139. Leave it out of the dedicated server mods folder.
+Install this client extension with Core 0.14.140 and World Generator 0.15.140. Leave it out of the dedicated server mods folder.
 
-Place `cheesefries-weather-0.1.139.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
+Place `cheesefries-weather-0.1.140.jar` and its dependencies in the instance’s `mods` folder. Remove older copies and match the server’s versions for shared mods.
 
 ## Build from source
 
 Build Core first. Build World Generator next. Place the matching dependency JARs together and run `./gradlew build -PlocalMods=/absolute/path/to/jars`. On Windows use `.\gradlew.bat build "-PlocalMods=C:\path\to\jars"` with JDK 25. The resulting JAR is in `build/libs/`.
 
-For the full integration checks, include Biomes 0.6.139 and Mobs 0.62.139 in the dependency directory and add `-PcheckPair=strict`.
+For the full integration checks, include Biomes 0.6.140 and Mobs 0.62.140 in the dependency directory and add `-PcheckPair=strict`.
 
 ## Matching versions for 26.4.1
 
-Core 0.14.139 · World Generator 0.15.139 · Biomes 0.6.139 · Mobs 0.62.139 · Weather & Effects 0.1.139
+Core 0.14.140 · World Generator 0.15.140 · Biomes 0.6.140 · Mobs 0.62.140 · Weather & Effects 0.1.140
